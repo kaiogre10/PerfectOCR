@@ -15,7 +15,7 @@ from domain.class_models import TypeModels
 
 logger = logging.getLogger(__name__)
 
-PROJECT_ROOT: str 
+PROJECT_ROOT: str
 OUTPUT_PATHS: List[str]
 TEMP_FILE: str
 # file_path: str
@@ -67,7 +67,7 @@ def save_shapes(image_name: str, poly_id: str, image: np.ndarray[Any, Any], cont
                 logger.info(f" {len(contours2)} contornos principales 2")
                 cv2.drawContours(image, [np.array(cont, dtype=np.int32) for cont in contours2], -1, (0, 69, 240), thickness=-1) # rojo
                 save_image(image, output_dir, file_name)
-            
+
             elif not contours2:
                 logger.info(f" {len(contours1)} contornos principales 1")
                 cv2.drawContours(image, [np.array(cont, dtype=np.int32) for cont in contours1], -1, (0, 69, 240), thickness=cv2.FILLED) # rojo
@@ -90,18 +90,18 @@ def save_croped_image(image_name: str, image: np.ndarray[Any, Any], img_id: Opti
         for path in OUTPUT_PATHS:
             output_dir = os.path.join(path, image_name)
             file_name = f"{img_id}.png"
-            
+
             save_image(image, output_dir, file_name)
             output_dir = os.path.join(path, worker_name, image_name)
 
     except IOError as e:
         logger.warning(f"NO SE PUDO GUARDAR: {img_id}: {e}", exc_info=True)
         return False
-    
+
     logger.debug(f"Imagenes debug de {worker_name} guardadas en: {OUTPUT_PATHS}")
     return True
-        
-def save_text_debug(results: Dict[str, Any], file_name: str) -> bool:
+
+def save_text_debug(results: Dict[int, Any], file_name: str) -> bool:
     worker_name = get_caller_info()[0]
     try:
         results_ser = to_serializable(results)
@@ -124,7 +124,7 @@ def save_table_values(file_name: str, all_features: Dict[str, Dict[str, float]] 
             df.index.name = 'line_id'
             df = df.reset_index()
         else:
-            
+
             df: pd.DataFrame = pd.DataFrame(all_features[1:, :])
 
         for path in OUTPUT_PATHS:
@@ -145,7 +145,7 @@ def save_debug_table(corrected_df: pd.DataFrame, file_name: str, output: Optiona
 
     except Exception as e:
         logger.error(f"Error guardadndo tabla CSV de {worker_name}: {e}", exc_info=True)
-        
+
 def to_serializable(obj: Any) -> Any:
     """Convierte numpy arrays y tipos numpy a tipos nativos Python."""
     if isinstance(obj, np.ndarray):
@@ -158,7 +158,7 @@ def to_serializable(obj: Any) -> Any:
         return [to_serializable(item) for item in obj] # type: ignore
     else:
         return obj
-        
+
 def write_temp_log(payload_temp: str) -> bool:
     try:
         if not payload_temp:

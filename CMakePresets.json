@@ -16,7 +16,8 @@
       "binaryDir": "${sourceDir}/build",
       "installDir": "${sourceDir}/libraries",
       "cacheVariables": {
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CYTHON_DEBUG_OUTPUT_DIR": ""
       }
     },
     {
@@ -113,6 +114,24 @@
       }
     },
     {
+      "name": "cython-base",
+      "hidden": true,
+      "inherits": "default",
+      "displayName": "Cython",
+      "description": "Cython Base"
+    },
+    {
+      "name": "cython-audit",
+      "inherits": "cython-base",
+      "displayName": "Cyhthon Multiplatform",
+      "description": "Audit C/C++Cython",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "icx",
+        "CMAKE_CXX_COMPILER": "icpx",
+        "CYTHON_DEBUG_OUTPUT_DIR": "${sourceDir}/output/bidings"
+      }
+    },
+    {
       "name": "linux-base",
       "hidden": true,
       "inherits": "default",
@@ -203,6 +222,12 @@
       "displayName": "Debug (Linux OneAPI)",
       "configurePreset": "linux-oneapi",
       "configuration": "Debug"
+    },
+    {
+     "name": "cython-debugger",
+     "displayName": "Audit C/C++ code Cython",
+     "configurePreset": "cython-audit",
+     "configuration": "Release"
     }
   ]
 }

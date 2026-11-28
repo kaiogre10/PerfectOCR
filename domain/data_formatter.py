@@ -12,6 +12,7 @@ from services.log_service import get_caller_info
 from domain.class_models import SemantiClass
 from domain.buffer_handler import ImageBuffer, ArrayBuffer
 from utils.text_utils import set_ids
+from services.output_service import save_croped_image
 
 image_type = b"uint8"
 
@@ -70,7 +71,7 @@ class DataFormatter:
 
             # logger.info(f"DTYPE: {_dtype}, SHAPE: {full_img.shape}, STRIDES: {stride_bytes}")
         except RuntimeError as e:
-            raise(f"ERROR ASIGNANDO LAS DIMENSIONES DE LA IMAGEN: {e}")
+            raise RuntimeError(f"ERROR ASIGNANDO LAS DIMENSIONES DE LA IMAGEN: {e}")
 
         try:
             img_dims = full_img.shape
@@ -82,17 +83,17 @@ class DataFormatter:
                 table_data=None,
             )
         except SystemError as e:
-            raise (f"No se pudo crear el workflowDict: {e}")
+            raise SystemError(f"No se pudo crear el workflowDict: {e}")
 
         logger.warning(f"WORKFLOWDICT DREADO ÉXITOSAMENTE: '{image_name}'")
 
     def create_polygon_dicts(self, results: List[int]) -> bool:
         try:
             if self.workflow is None:
-                return False
+                raise
 
             polygons_dataclass: Dict[int, Polygons] = {}
-
+            sc = int(SemantiClass.DESCRIPTIVE)
             for idx, croped_ptr in enumerate(results):
                 poly_id = set_ids(idx)
                 # Crear objeto Polygons y agregar al diccionario
@@ -102,7 +103,7 @@ class DataFormatter:
                     cropped_img=croped_ptr,
                     ocr_text=None,
                     key_field=None,
-                    semantic_clasification=[SemantiClass.DESCRIPTIVE],
+                    semantic_clasification=[sc],
                     cuant_chars=0
                 )
                 polygons_dataclass[idx] = polygon_obj
@@ -188,6 +189,12 @@ class DataFormatter:
             logger.error(f"INCONGRUENCIA EN CANTIDAD DE POLIGONOS Y BBOXES GENERADOS")
             return False
 
+        # image_name = self.workflow.image_name
+        # for i, ptr in enumerate(list_ptr):
+        #     poly_id = set_ids(i)
+        #     crop = ImageBuffer(ptr).data
+        #     save_croped_image(image_name, crop, poly_id)
+
         logger.warning(f"RECORTADOS: {total_crops} POLIGONOS, {total_bboxes} BBOXES, {total_centroids} CENTROIDS")
         return True
 
@@ -211,12 +218,12 @@ class DataFormatter:
         else:
             return img_ptr
 
-    def get_bboxes_ptr(self) -> int:
+    def get_geometry_ptr(self) -> int:
         bboxes_ptr = BoundingBoxesKey.bboxes_ptr
-        if not bboxes_ptr:
-            return -1
-        else:
+        if bboxes_ptr:
             return bboxes_ptr
+        else:
+            return -1
 
     def get_all_cropped_img_ptr(self) -> int:
         cropped_buffer_ptr = CroppedBufferKey.cropped_buffer_ptr
@@ -337,7 +344,7 @@ class DataFormatter:
         self.workflow.polygons = polygon_to_free
         logger.debug("Todas las imágenes recortadas han sido liberadas de memoria")
 
-    def update_ocr_results(self, final_results: Dict[str, Dict[str, Any]]) -> bool:
+    def update_ocr_results(self, final_results: Dict[int, Dict[str, str]]) -> bool:
         """Actualiza los resultados de OCR en las dataclasses de polígonos."""
         worker, _ = get_caller_info()
         try:
@@ -353,6 +360,9 @@ class DataFormatter:
             reindexed_polygons: Dict[int, Polygons] = {}
 
             for i, (poly_id, res), in enumerate(final_results.items()):
+                if i != poly_id:
+                    raise KeyError(f"CAUSO DISPATIDAD: '{worker}'")
+
                 polygon = self.workflow.polygons[i]
                 text=res.get("text", "")
 
@@ -389,15 +399,20 @@ class DataFormatter:
             logger.error(f"Error actualizando resultados OCR: {e}", exc_info=True)
         return False
 
-    def update_semantic_clasification(self, final_results: Dict[str, Tuple[List[int], int]]) -> bool:
+    def update_semantic_clasification(self, final_results: Dict[int, Tuple[List[int], int]]) -> bool:
         """Actualiza el semantic_clasification de los polígonos."""
+        worker, line = get_caller_info()
         try:
             if not self.workflow or not self.workflow.polygons:
                 logger.error("No hay workflow inicializado para actualizar resultados OCR.")
                 return False
 
+            poligons = self.workflow.polygons
+
             for idx, (poly_id, semantic_type) in enumerate(final_results.items()):
-                polygon = self.workflow.polygons[idx]
+                polygon = poligons[poly_id]
+                if idx != poly_id:
+                    raise KeyError(f"CAUSO DISPATIDAD: '{worker}' en {line}")
                 # Actualizar semantic_clasification
                 updated_polygon = dataclasses.replace(polygon, semantic_clasification=semantic_type[0], cuant_chars=semantic_type[1])
                 self.workflow.polygons[idx] = updated_polygon
@@ -408,7 +423,7 @@ class DataFormatter:
             logger.error(f"Error actualizando múltiples polígonos: {e}", exc_info=True)
         return False
 
-    def update_key_field(self, polygon_updates: Optional[Dict[str, List[int]]]) -> bool:
+    def update_key_field(self, polygon_updates: Optional[Dict[int, List[int]]]) -> bool:
         """Actualiza los datos de los polígonos en las dataclasses de polígonos."""
         try:
             if not self.workflow or not self.workflow.polygons:

@@ -280,11 +280,11 @@ VALID_IMG_EXT = frozenset([".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif", ".w
 
 INVALID_EXTENSIONS: List[str] = [".txt", ".webp"]
 
-TRASH_EXT: Tuple[str, ...] = (".pyc", ".pyo", ".log", ".prof")
-CACHE_DIRS = ["__pycache__", ".pytest_cache"] #'build']
+TRASH_EXT: Tuple[str, ...] = (".pyc", ".pyo", ".log", ".prof", ".html")
+CACHE_DIRS = ["__pycache__", ".pytest_cache"]
 
-EXCLUDED_DIRS = ["components", ".git", ".vscode", ".idea", "documentation", "models", "safe_temp", "libraries", "libs", "third_party"]
-NO_DEL: Tuple[str, ...] = (".py", ".c", ".hpp", ".cpp", ".h", ".env", ".gitignore", ".md", ".pyi", ".pyx", ".json", ".yaml", ".npz", ".npy", ".cmake")
+EXCLUDED_DIRS = ["components", ".git", ".vscode", ".idea", "documentation", "models", "libraries", "libs", "third_party", "cmake"]
+NO_DEL: Tuple[str, ...] = (".py", ".c", ".hpp", ".cpp", ".h", ".env", ".gitignore", ".md", ".pyi", ".pyx", ".pxd", ".jsonc",".json", ".yaml", ".npz", ".npy", ".cmake")
 
 ALL_FILES_TYPES: Set[str] = set(INVALID_EXTENSIONS).union(VALID_IMG_EXT, TRASH_EXT, NO_DEL)
 

@@ -3,7 +3,7 @@ import shutil
 import os
 import logging
 import platform
-from typing import Set, Tuple, Optional, List, Dict, Any, NamedTuple
+from typing import Set, Tuple, Optional, List, Dict, Any
 #from psycopg2 import sql
 from services.log_service import basic_exc_logger
 from core.assets.patterns import extension_suffix
@@ -11,6 +11,7 @@ from core.assets.assets import VALID_IMG_EXT, INVALID_EXTENSIONS, TRASH_EXT, CAC
 from domain.class_models import OSModels, TypeModels
 from utils.paths import build_from_dir
 
+_default_output = "output"
 _extension_suffix = extension_suffix
 PROJECT_ROOT: str = ""
 output_paths: List[str] = []
@@ -24,13 +25,14 @@ excluded_dirs = EXCLUDED_DIRS
 no_del = NO_DEL
 all_files_types = ALL_FILES_TYPES
 
-SO = {}
+SO: Dict[str, str] = {}
 
 logger = logging.getLogger(__name__)
 
 def init_system(project_root: str):
     global PROJECT_ROOT, SO
     PROJECT_ROOT = project_root  # type: ignore
+    clear_output_folders(project_root)
     so_ext = get_so()
     SO = get_so_bin_ext(so_ext.upper())
 
@@ -39,7 +41,6 @@ def set_system_paths(config: Dict[str, Any]):
     if config:
         no_del_output = config.get("no_del_output", False)
         output_paths = config["output_paths"]
-
 
 def _can_delete_entry(path: str) -> bool:
     """
@@ -90,19 +91,28 @@ def _preflight_delete_plan(output_paths: List[str], exts: Set[str]) -> Tuple[boo
 
     return (len(blocked) == 0, blocked)
 
-def clear_output_folders():
+def clear_output_folders(temp_root: Optional[str] = None):
     """Vacia carpetas de salida de forma segura.
     - Si falta permiso en cualquier objetivo, no elimina nada.
     - Carpetas: se eliminan completas.
     - Archivos sueltos: solo extensiones objetivo.
     """
-    if not output_paths:
-        logger.info(f"NO HAY ARCHIVOS OUTPUT, NO SE LIMPIARÁ NADA")
+    if not temp_root:
+        logger.warning("NO SE ESTABLECIO RUT DE REFERENCIA")
         return
+
+    output_paths_del = output_paths
+    if not output_paths_del:
+        def_path = os.path.join(temp_root, _default_output)
+        if not os.path.isdir(def_path):
+            logger.info("NO HAY ARCHIVOS OUTPUT, NO SE LIMPIARÁ NADA")
+            return
+        else:
+            output_paths_del = [def_path]
 
     deleted_files = 0
     deleted_folder = 0
-    ok, blocked = _preflight_delete_plan(output_paths, all_files_types)
+    ok, blocked = _preflight_delete_plan(output_paths_del, all_files_types)
     if not ok:
         logger.warning("Limpieza abortada: hay rutas sin permisos. No se eliminó nada.")
         for p in blocked:
@@ -115,7 +125,7 @@ def clear_output_folders():
         return
 
     logger.debug("Limpieza Inicial: Vaciando carpetas de salida")
-    for folder_path in output_paths:
+    for folder_path in output_paths_del:
         if not os.path.isdir(folder_path):
             continue
 
@@ -143,7 +153,9 @@ def clear_output_folders():
             except OSError as e:
                 basic_exc_logger(f"Error al eliminar {item_path}: {e}", exc_info=True)
 
-    clean_python_cache()
+    if os.path.isdir(PROJECT_ROOT):
+        clean_python_cache()
+
     logger.debug(f"Archivos eliminados: {deleted_files}, Carpetas eliminadas: {deleted_folder}")
 
 def cleanup_project_cache(specific_files: Optional[List[str]] = None, aditional_dirs: Optional[List[str]] = None):
@@ -197,13 +209,18 @@ def cleanup_project_cache(specific_files: Optional[List[str]] = None, aditional_
             except FileNotFoundError as e:
                 basic_exc_logger(f"Error eliminando '{filenames}': {e}", exc_info=True)
                 raise
+
         clean_python_cache()
     except FileNotFoundError as e:
         basic_exc_logger(f"Error al eliminar {e}", exc_info=True)
         return
 
 def clean_python_cache():
-    dirs = build_from_dir(objetives=["__pycache__"], parent=[PROJECT_ROOT], skip_names=['third_party', 'models', "include", "src", "documentation", "build"])
+    dirs = build_from_dir(objetives=["__pycache__"], parent=[PROJECT_ROOT], skip_names=["third_party", 'models', "include", "src", "documentation", "build"])
+    if not dirs:
+        logger.debug("NO HAY CARPETAS DE CACHE EXISTENTES")
+        return
+
     try:
         for dir in dirs:
             shutil.rmtree(dir)

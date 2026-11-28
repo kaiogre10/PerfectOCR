@@ -9,6 +9,7 @@ from typing import List, Any, Optional, Tuple, Dict, Sequence
 from utils.compiled_funcs import validate_quant_chars
 from core.assets.assets import DENSITY_ENCODER, CUANT_CHAR, VECTOR_DUMMIE, VECT_REF, ZERO_DEC, PI_DIV, SMALL_NUM, DUMMY_NORM
 from domain.class_models import SemantiClass, DataKeys
+from domain.buffer_handler import ArrayBuffer
 
 _small_num = SMALL_NUM
 _pi_div = PI_DIV
@@ -29,13 +30,13 @@ def alignment(ref_c: List[float], other_c: List[float]) -> float:
     """
     if not other_c:
         return 1.0
-    
+
     ref_point = np.asarray([ref_c[0], 0.0], dtype=np.float32, order='C')
     vec_to_other = np.asarray([other_c[0] - ref_point[0], other_c[1] - ref_point[1]], dtype=np.float32, order='C')
     norm_other = np.linalg.norm(vec_to_other)
     if norm_other < _small_num:
         return 1.0
-    
+
     cosine = np.dot(vec_to_other, _ref_vec) / norm_other
     return 1.0 - abs(cosine)
 
@@ -51,7 +52,7 @@ def get_morphological_encode(text: str) -> float:
 
 def encode_text(text: str, encoder: Dict[str, float]) -> float:
     return sum([encoder.get(char, " ") for char in text])   # type: ignore
-    
+
 def text_encode(text: str, txt_size: int) -> Tuple[float, float]:
     dense = encode_text(text, density_encoder)
     morph = get_morphological_encode(text)
@@ -69,12 +70,12 @@ def get_cosine_similarity(X: np.ndarray[Any, np.dtype[np.float32]]) -> np.ndarra
     denominators = x_norms * dummy_norm
 
     return np.divide(X @ dummie_vect.T, denominators, out=np.zeros((X.shape[0], 1), dtype=np.float32), where=denominators != 0)
-    
+
 def cosine_similarity_matrix(x: np.ndarray[Any, np.dtype[np.float32]]) -> np.ndarray[Any, np.dtype[np.float32]]:
     norms = np.linalg.norm(x, axis=1, keepdims=True)
     X_norm = np.divide(x, norms, out=np.zeros_like(x, dtype=np.float32), where=norms != 0, dtype=np.float32)
     return np.matmul(X_norm, X_norm.T, dtype=np.float32)
-    
+
 def mean_cosine_per_row(s: np.ndarray[Any, np.dtype[np.float32]]) -> np.ndarray[Any, np.dtype[np.float32]]:
     return np.asarray((np.sum(s, axis=1, dtype=np.float32) - 1.0) / (s.shape[0] - 1), dtype=np.float32)
 
@@ -82,9 +83,9 @@ def euclidean_distance(point1: List[float], point2: List[float]):
     """Calcula la distancia euclidiana entre dos puntos en ℝ²."""
     if point1 != point2 or len(point1) != 2:
         return 0.0
-    
+
     return np.linalg.norm(np.subtract(point1, point2, dtype=np.float32))
-        
+
 def soft_histogram(metrics: np.ndarray[Any, Any]) -> Tuple[int, float]:
     """
     Detecta outliers hasta que no queden más gaps en el histograma.
@@ -93,7 +94,7 @@ def soft_histogram(metrics: np.ndarray[Any, Any]) -> Tuple[int, float]:
     # time_h = time.perf_counter()
     min_metrics = np.min(metrics)
     min_feat = min_metrics if min_metrics == 0 else (min_metrics - 0.1)
-    
+
     def _recursive_cleanup(current_metrics: np.ndarray[Any, Any], total_deleted: int, iteration: int) -> Tuple[int, float]:
         current_count = current_metrics.shape[0]
         max_feat = (np.max(current_metrics) + 0.1)
@@ -102,7 +103,7 @@ def soft_histogram(metrics: np.ndarray[Any, Any]) -> Tuple[int, float]:
         relat = np.divide(np.sum(hist, dtype=np.float32), np.max(hist), dtype=np.float32)
         # logger.info(f"Relación {relat}")
         # logger.info(f"EDGES: {bin_edges}")
-        
+
         # logger.info(f"HIST iteración {iteration}: {hist}, elementos: {current_count}")
 
         hist_rever = hist[::-1].astype(np.int32, order='C')
@@ -110,37 +111,37 @@ def soft_histogram(metrics: np.ndarray[Any, Any]) -> Tuple[int, float]:
         idx_orig = hist.size - 1 - cutting[0] if cutting.size > 0 else -1
         outliers_indx = np.nonzero(hist == 1)[0]
         filtered_outliers = outliers_indx[outliers_indx > idx_orig]
-        
+
         # Condición de parada: no hay más outliers
         if filtered_outliers.size == 0:
             # logger.info(f"Analisis de histograma completado en {time.perf_counter()-time_h}'s")
             # logger.info(f"Total eliminados: {total_deleted}")
             # logger.info(f"Iteraciones totales de histograma: {iteration}")
             return (total_deleted, relat)
-        
+
         # Filtrar outliers
         mask = np.min(filtered_outliers) - 1
-        ind_big = bin_edges[mask] 
+        ind_big = bin_edges[mask]
         cond = ind_big >= current_metrics
         filtered_metrics = np.compress(cond, current_metrics, 0)
-        
+
         new_count = filtered_metrics.shape[0]
         deleted_this_iter = current_count - new_count
         total_deleted += deleted_this_iter
-        
+
         # logger.info(f"Eliminados en iteración {iteration}: {deleted_this_iter}, Total acumulado: {total_deleted}")
 
         # Llamada recursiva con las métricas filtradas
         return _recursive_cleanup(filtered_metrics, total_deleted, iteration + 1)
-    
+
     # Inicia la recursión
     return _recursive_cleanup(metrics, 0, 1)
 
 # def density_cluster(features: np.ndarray[Any, np.dtype[np.float32]], eps: float, min_samples: int, metric: str) -> np.ndarray[Any, np.dtype[np.int16]]:
 #     clustering = DBSCAN(eps=eps, min_samples=min_samples, metric=metric)
 #     return np.asarray(clustering.fit_predict(features), np.int16)
-    
-def fragment_geometry_horizontal(geometry: Any, num_fragments: int, proportions: Optional[Sequence[float]] = None) -> List[Dict[str, List[Any]]]:
+
+def fragment_geometry_horizontal(idx: int, geometry: int, num_fragments: int, proportions: Optional[Sequence[float]] = None) -> List[Dict[str, List[Any]]]:
     """
     Fragmenta una geometría en segmentos horizontales (eje X) y devuelve nuevas geometrías
     ordenadas de izquierda a derecha.
@@ -154,17 +155,11 @@ def fragment_geometry_horizontal(geometry: Any, num_fragments: int, proportions:
     #     if not bbox or not centroid:
     #         return []
     #     return [{"bounding_box": bbox, "centroid": centroid}]
+    bbox: np.ndarray[Any, np.dtype[np.float32]] = ArrayBuffer(geometry, dims=2, dtype=b"float32").data
 
-    bbox = geometry.bounding_box
-    if bbox is None or len(bbox) != 4:
-        return []
-
-    xmin, ymin, xmax, ymax = map(float, bbox)
+    logger.warning(f"{np.array2string(bbox[idx], precision=5, suppress_small=True)}")
+    xmin, ymin, xmax, ymax = bbox[:, 0], bbox[:, 1], bbox[:, 2], bbox[:, 3]
     width = xmax - xmin
-    height = ymax - ymin
-
-    if width <= 0 or height <= 0:
-        return []
 
     if proportions is None:
         props = np.full((num_fragments,), 1.0 / float(num_fragments), dtype=np.float32, order="C")
@@ -185,7 +180,8 @@ def fragment_geometry_horizontal(geometry: Any, num_fragments: int, proportions:
         frag_width = float(props[i]) * width
         new_xmax = xmax if i == (num_fragments - 1) else (current_x + frag_width)
 
-        new_bbox = [current_x, ymin, new_xmax, ymax]
+        new_bbox = np.asarray([current_x, ymin, new_xmax, ymax], dtype=np.float32, order="C")
+        # logger.warning(f"GEM PARTS: {np.array2string(new_bbox, precision=5, suppress_small=True)}")
         new_centroid = [(current_x + new_xmax) / 2.0, (ymin + ymax) / 2.0]
         geoms.append({"bounding_box": new_bbox, "centroid": new_centroid})
 
@@ -479,7 +475,7 @@ def count_quantitative_tokens(semantic_classification: List[int]) -> float:
 #     except ConversionSyntax:
 #         logger.info(f"ERROR CONVIRTIENDO: '{amount_str}'")
 #         return amount_str
-    
+
 def validate_df(df: pd.DataFrame) -> bool:
     """Valida que no haya filas vacias, strings válidos y correctamente distribuidos"""
     if df.empty:
@@ -504,7 +500,7 @@ def validate_df(df: pd.DataFrame) -> bool:
             logger.error(f"DF con datos intrusos: {e}:\n" + df.to_string(index=True))
             return False
         return True
-            
+
 def check_full_df(df: pd.DataFrame) -> bool:
     """Devuelve true si todas las celdas tienen strings válidos"""
     return not (df.isnull().values.any() or (df == "").values.any() or df.map(lambda s: not s.isascii()).values.any())  # type: ignore
@@ -522,7 +518,7 @@ def decimalice(val: str):
     if not val or not validate_quant_chars(val):
         logger.warning("VALOR DE RETORNO = 0")
         return _zero
-    
+
     return Decimal(val)
 
 def round_vals(result: Decimal):

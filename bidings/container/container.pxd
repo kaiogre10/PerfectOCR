@@ -4,7 +4,7 @@ from libcpp cimport bool
 from ..compiled_utils.compiled_utils cimport get_arr_dtype_size, array_view, validate_arr_vals
 
 cdef extern from "buffer_container.hpp" nogil:
-    cppclass Buffer:        
+    cppclass Buffer:
         Buffer(int rows, int cols, int channels, size_t dtype) noexcept
         void* data()
         const void* read_only_data() const
@@ -23,10 +23,10 @@ cdef extern from "buffer_container.hpp" nogil:
     void destroy_buffer(Buffer* buffer) noexcept
     size_t buffer_container_size() noexcept
 
-cdef inline bool check_null_ptr(Buffer* ptr_addr) noexcept:
+cdef inline bool check_null_ptr(Buffer* ptr_addr) noexcept nogil:
     return ptr_addr == NULL or <size_t>ptr_addr < 1 # Devuelve True si es invalido
 
-cdef inline Buffer* get_buffer_ptr(size_t ptr_addr) noexcept:
+cdef inline Buffer* get_buffer_ptr(size_t ptr_addr) noexcept nogil:
     if ptr_addr < 1:
         return NULL
     return <Buffer*>ptr_addr
@@ -40,32 +40,32 @@ cdef inline void free_buffer_class(Buffer* buff) noexcept:
     if not check_null_ptr(buff):
         destroy_buffer(buff)
 
-cdef inline Buffer* _create_memmory_buffer(int rows, int cols, int channels, size_t bad_dtype) noexcept:
-    if not validate_arr_vals(rows, cols, channels):
-        return NULL
-
+cdef inline Buffer* _create_memmory_buffer(int rows, int cols, int channels, size_t bad_dtype) noexcept nogil:
     cdef Buffer* b = new Buffer(rows, cols, channels, bad_dtype)
     return b
 
-cdef inline int get_rows(Buffer* buff_ptr) noexcept:
+cdef inline int get_rows(Buffer* buff_ptr) noexcept nogil:
     return buff_ptr.rows()
 
-cdef inline int get_cols(Buffer* buff_ptr) noexcept:
+cdef inline int get_cols(Buffer* buff_ptr) noexcept nogil:
     return buff_ptr.cols()
 
-cdef inline int get_channels(Buffer* buff_ptr) noexcept:
+cdef inline int get_channels(Buffer* buff_ptr) noexcept nogil:
     return buff_ptr.channels()
 
-cdef inline size_t get_size(Buffer* buff_ptr) noexcept:
+cdef inline size_t get_size(Buffer* buff_ptr) noexcept nogil:
     return buff_ptr.size()
 
-cdef inline void* get_data(Buffer* buff_ptr) noexcept:
+cdef inline void* get_data(Buffer* buff_ptr) noexcept nogil:
     return buff_ptr.data()
 
-cdef inline size_t* get_data_sizet(Buffer* buff_ptr) noexcept:
+cdef inline size_t* get_data_sizet(Buffer* buff_ptr) noexcept nogil:
     return buff_ptr.get_sizet_buffer()
 
 cdef inline size_t create_new_buffer(int rows, int cols, int channels, const char* dtype_raw) noexcept:
+    if not validate_arr_vals(rows, cols, channels):
+        return 0
+
     cdef size_t bad_dtype = get_arr_dtype_size(dtype_raw)
     if bad_dtype < 1:
         return 0
@@ -73,7 +73,7 @@ cdef inline size_t create_new_buffer(int rows, int cols, int channels, const cha
     cdef Buffer* buff = _create_memmory_buffer(rows, cols, channels, bad_dtype)
     if check_null_ptr(buff):
         return 0
-    
+
     return <size_t>buff
 
 cdef inline object get_array_view(size_t arr_ptr, const char* dtype, int dims) noexcept:
@@ -103,14 +103,16 @@ cdef inline Buffer* recover_class(size_t index, Buffer* cropped_polygons) noexce
     return cropped_polygons.recover_struct(index)
 
 cdef inline size_t* get_all_buffer_addrs_size(Buffer* aos, size_t n) noexcept:
-    cdef size_t i
     cdef size_t buffer_size = buffer_container_size()
-    cdef Buffer* index = _create_memmory_buffer(n, 1, 1, buffer_size)  # Buffer para punteros
+    if not validate_arr_vals(n, 1, buffer_size):
+        return NULL
 
+    cdef Buffer* index = _create_memmory_buffer(n, 1, 1, buffer_size)  # Buffer para punteros
     if check_null_ptr(index):
         return NULL
-    cdef size_t* result = get_data_sizet(index)
 
+    cdef size_t* result = get_data_sizet(index)
+    cdef size_t i
     for i in range(n):
         result[i] = aos.buffer_addr_sized(i)
 
@@ -120,7 +122,7 @@ cdef inline void free_crops(size_t cropped_buffer_ptr, size_t addr_aos, size_t t
     cdef Buffer* aos = get_buffer_ptr(addr_aos)  # Crops
     cdef size_t* buffer_list_ptr = get_all_buffer_addrs_size(aos, total_crops)
     list_ptr = [buffer_list_ptr[i] for i in range(total_crops)]   # LIsta de punteros para python
-    
+
     cdef Buffer* crops = get_buffer_ptr(cropped_buffer_ptr)
     cdef size_t i = 0
     # 1. Desconectar las vistas (aritmética de punteros) en el AoS y limpiar la lista
@@ -128,7 +130,7 @@ cdef inline void free_crops(size_t cropped_buffer_ptr, size_t addr_aos, size_t t
         for i in range(total_crops):
             aos.take_struct_data(i)
             list_ptr[i] = 0
-    
+
     # 2. Liberar el bloque contiguo de píxeles completo de un solo golpe
     if not check_null_ptr(crops):
         free_buffer_class(crops)

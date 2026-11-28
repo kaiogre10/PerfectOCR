@@ -23,7 +23,7 @@ class TextCleaner(OCRAbstractWorker):
         self.project_root = project_root
         self.del_output_log = config.get("text_del")
         self.output_log = config.get("text_clean")
-                    
+
     def transcribe(self, context: Dict[str, Any], manager: DataFormatter) -> bool:
         t0 = time.perf_counter()
         if not manager.workflow or not manager.workflow.polygons:
@@ -36,10 +36,13 @@ class TextCleaner(OCRAbstractWorker):
             return False
 
         logger.debug(f"Cantidad de polígonos recibidos:{len(polygons_in)}")
-        final_polygons: Dict[str, Dict[str, Any]] = {}
+        final_polygons: Dict[int, Dict[str, Any]] = {}
         eliminated_count = 0
 
-        for _, (poly_id, polygon) in enumerate(polygons_in.items()):
+        for i, (poly_id, polygon) in enumerate(polygons_in.items()):
+            if i != poly_id:
+                raise KeyError(f"DISPARIDAD: ID: {poly_id}, num: {i}")
+
             kf = polygon.key_field or None
             sc = polygon.semantic_clasification
             text = polygon.ocr_text or ""
@@ -48,7 +51,7 @@ class TextCleaner(OCRAbstractWorker):
                 # logger.debug(f"'{poly_id}' con KEYFIELD ya no se limpia: '{polygon.ocr_text}'")
                 final_polygons[poly_id] = {"text": text}
                 continue
-                
+
             if not text or not validate_text(text):
                 if self.del_output_log:
                     logger.info(f"Eliminado {poly_id} sin texto valido incial: '{text}'")
@@ -60,7 +63,7 @@ class TextCleaner(OCRAbstractWorker):
                 continue
 
             text_sec = remove_special_sequences(text)
-               
+
             if not text_sec or not validate_text(text_sec):
                 if self.del_output_log:
                     logger.info(f"{poly_id} sin texto valido después de secuencias especiales: '{text}'")
@@ -81,7 +84,7 @@ class TextCleaner(OCRAbstractWorker):
                 if self.del_output_log:
                     logger.info(f"{poly_id} sin texto válido después de espacios: '{sep_text}'")
                 continue
-            
+
             else:
                 final_polygons[poly_id] = {"text": txt}
                 if self.output_log and txt != text:
@@ -98,7 +101,7 @@ class TextCleaner(OCRAbstractWorker):
         """
         Limpia una única cadena de texto, aplicando un tratamiento diferenciado
         y seguro a los valores que parecen numéricos.
-        """ 
+        """
         text = text.strip()
         if not text:
             return ""
@@ -121,5 +124,5 @@ class TextCleaner(OCRAbstractWorker):
             else:
                 processed_words.append(clean_token)
                 continue
-        
+
         return space_removal(' '.join(processed_words))

@@ -1,6 +1,5 @@
 #include "buffer_container.h"
 #include <stdlib.h>
-#include <stddef.h>
 
 // Definición PRIVADA del struct. Nadie más sabe cómo está ordenado en memoria.
 struct BufferContainer {
@@ -13,7 +12,7 @@ struct BufferContainer {
 
 constexpr size_t container_size = sizeof(BufferContainer);
 
-inline size_t get_container_size() {
+size_t get_container_size() {
     return container_size;
 }
 

@@ -28,6 +28,4 @@ def load_config(PROJECT_ROOT: str):
     config_params = ConfigParams.model_validate(obj=pams_yaml, strict=True, extra='forbid', from_attributes=True, by_name=True).model_dump()
     master_config = SystemSetUp.model_validate(obj=setup_yaml, strict=True, extra='forbid', from_attributes=True, by_name=True).model_dump()
     master_config.update(config_params)
-    config = {"project_root": PROJECT_ROOT}
-    config.update(master_config)
-    return config
+    return master_config

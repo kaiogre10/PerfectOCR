@@ -2,6 +2,7 @@
 cmake_minimum_required(VERSION 3.25)
 add_custom_command(
     OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/arrays.cpp"
+        # "${CYTHON_DEBUG_OUTPUT_DIR}/arrays.html"
     COMMAND ${Python3_EXECUTABLE} -m cython --cplus -3
             -I "${CMAKE_SOURCE_DIR}"
             -I "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -9,6 +10,9 @@ add_custom_command(
             -I "${CMAKE_SOURCE_DIR}/bidings/compiled_utils"
             "${CMAKE_CURRENT_SOURCE_DIR}/arrays.pyx"
             -o "${CMAKE_CURRENT_SOURCE_DIR}/arrays.cpp"
+    # COMMAND ${CMAKE_COMMAND} -E rename
+    #         "${CMAKE_CURRENT_SOURCE_DIR}/arrays.html"
+    #         "${CYTHON_DEBUG_OUTPUT_DIR}/arrays.html"
     DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/arrays.pyx"
             "${CMAKE_SOURCE_DIR}/bidings/container/container.pxd"
             "${CMAKE_SOURCE_DIR}/bidings/container/workers.pxd"

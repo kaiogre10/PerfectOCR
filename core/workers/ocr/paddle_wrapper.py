@@ -62,7 +62,7 @@ class PaddleOCRWrapper(OCRAbstractWorker):
             logger.error(f"Error en paddle OCR: {e}", exc_info=True)
             return False
 
-    def recognize_text_from_batch(self, manager: DataFormatter) -> Dict[str, Dict[str, Any]]:
+    def recognize_text_from_batch(self, manager: DataFormatter) -> Dict[int, Dict[str, str]]:
         """Ejecuta OCR y filtra inmediatamente por confianza para reducir overhead."""
         try:
             if self.engine is None:
@@ -81,15 +81,13 @@ class PaddleOCRWrapper(OCRAbstractWorker):
                 logger.error(f"NO SE ELEVARON CORRECTAMENTE LAS DIMENSIONES")
                 return {}
 
-            logger.warning(f"IMANEGEGS CON DIMENSION EXTRA EXITOSAS: {len(image_list)}")
-
             batch_result: List[Tuple[str, float]] = self.engine.ocr(image_list, cls=False, det=False, rec=True)[0]
             if not batch_result:
                 logger.error(f"PADDLE NO ARROJO RESULTADOS")
                 raise TypeError("image_list INVALIDA")
 
             deleted: List[List[str]] = []
-            raw_map: Dict[str, Dict[str, Any]] = {}
+            raw_map: Dict[int, Dict[str, str]] = {}
 
             for idx, (text, confidence) in enumerate(batch_result):
                 poly_id = polygon_ids[idx]
@@ -121,9 +119,8 @@ class PaddleOCRWrapper(OCRAbstractWorker):
                         if self.del_output_log:
                             logger.warning(f"TEXTO INVALIDO: {poly_id}: '{text}' -> '{norm_text}', CONF: {(confidence*100.0):.6f}")
                         continue
-
-                    raw_map[poly_id] = {"text": norm_text}
-                    continue
+                    else:
+                        raw_map[idx] = {"text": norm_text}
 
             return raw_map
 

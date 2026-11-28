@@ -6,7 +6,7 @@ from core.workers.ocr.text_cleaner import TextCleaner
 from core.workers.ocr.fragmenter import Fragmenter
 from core.workers.ocr.text_corrector import TextCorrector
 from services.output_service import save_text_debug
-from utils.text_utils import clasify_words, get_cuants, contains_quantitative, find_key_data, find_umd, contains_umd
+from utils.text_utils import classify_token, get_cuants, contains_quantitative, find_key_data, find_umd, contains_umd
 from domain.class_models import SemantiClass, KeyField
 import logging
 import time
@@ -48,16 +48,16 @@ class Refiner(OCRAbstractWorker):
             self.get_early_data(manager)
             self.preprocess_text(manager)
             self.classify_strings(manager)
-            
+
             for _ in range(self.num_passes):
                 if self.cleaner:
                     time_cleanner = time.perf_counter()
                     if not self.cleaner.transcribe(context, manager):
                         return False
-                    
+
                     if self.time_worker_log:
                         logger.info(f"'{self.cleaner.__class__.__name__}' completado en: {time.perf_counter() - time_cleanner:.6f}'s")
-                    
+
                     if not self.classify_strings(manager):
                         return False
 
@@ -65,21 +65,21 @@ class Refiner(OCRAbstractWorker):
                     time_corrector = time.perf_counter()
                     if not self.corrector.transcribe(context, manager):
                         return False
-                    
+
                     if self.time_worker_log:
                         logger.info(f"'{self.corrector.__class__.__name__}' completado en: {time.perf_counter() - time_corrector:.6f}'s")
-                    
+
                     if not self.classify_strings(manager):
                         return False
-                    
+
                 if self.fragmenter:
                     time_fragmenter = time.perf_counter()
                     if not self.fragmenter.transcribe(context, manager):
                         return False
-                    
+
                     if self.time_worker_log:
                         logger.info(f"'{self.fragmenter.__class__.__name__}' completado en: {time.perf_counter() - time_fragmenter:.6f}'s")
-                    
+
                     if not self.classify_strings(manager):
                         return False
 
@@ -91,7 +91,7 @@ class Refiner(OCRAbstractWorker):
                     return False
 
                 file_name: str = manager.workflow.image_name if manager.workflow else ""
-                poly_output: Dict[str, Any]= {}
+                poly_output: Dict[int, Any]= {}
                 for poly, poly_data in polygons.items():
                     text = poly_data.ocr_text or ""
                     s_clas = poly_data.semantic_clasification
@@ -111,29 +111,61 @@ class Refiner(OCRAbstractWorker):
         except Exception as e:
             logger.error(f"Error refinando texto: {e}", exc_info=True)
         return False
-        
+
     def classify_strings(self, manager: DataFormatter) -> bool:
         try:
             if not manager.workflow or not manager.workflow.polygons:
                 logger.warning("Semantic Clasificator no tiene polígonos para procesar")
                 return False
-                
-            polygons_to_classify = manager.workflow.polygons if manager.workflow else {}
-            
-            if not polygons_to_classify:
+
+            polygons = manager.workflow.polygons if manager.workflow else {}
+
+            if not polygons:
                 logger.warning("No hay polígonos que clasificar")
                 return False
-            
+
             # Clasificar solo los polígonos seleccionados
             # t0 = time.perf_counter()
-            final_results: Dict[str, Tuple[List[int], int]] = clasify_words(polygons_to_classify)
-            # logger.info(f"Tiempo de clasificación: {time.perf_counter() - t0:.6f}'s")
+            final_results: Dict[int, Tuple[List[int], int]] = {}
+            for _, (pid, polygon) in enumerate(polygons.items()):
+                s = polygon.ocr_text or ""
+                s = s.strip()
+                if not s:
+                    final_results[pid] = ([SemantiClass.NOISE], 0)
+                    # #  logger.info(f"VACIO 1ro: '{s}'")
+                    continue
+
+                if polygon.key_field is not None and SemantiClass.UNIQUE in polygon.semantic_clasification:
+                    # logger.info(f"Poligono {pid} con {polygon.key_field} keyfield existente, no se clasifica '{polygon.ocr_text or ""}'")
+                    final_results[pid] = ([SemantiClass.UNIQUE], 0)
+                    continue
+
+                tokens = s.split(" ")
+
+                if len(tokens) == 1:
+                    t_class, t_cuant = classify_token(tokens[0])
+                    final_results[pid] = ([t_class], t_cuant)
+                    continue
+
+                else:
+                    token_classes: List[int] = []
+                    poly_total_cuant = 0
+                    for t in tokens:
+
+                        t_class, t_cuant = classify_token(t)
+                        token_classes.append(t_class)
+                        poly_total_cuant += t_cuant
+
+                    final_results[pid] = (token_classes, poly_total_cuant)
+                    continue
+
+            # logger.warning(f"Tiempo de clasificación: {time.perf_counter() - t0:.6f}'s")
             return manager.update_semantic_clasification(final_results)
 
         except Exception as e:
             logger.warning(f"Error en el clasificador: {e}", exc_info=True)
-        return False
-            
+            return False
+
     def get_early_data(self, manager: DataFormatter) -> bool:
         """Asigna key_field sobre texto OCR crudo antes de fragmentar/clasificar. Cada tipo de dato se marca como mucho una vez por documento (orden lectura: poly_index)."""
         if not manager.workflow or not manager.workflow.polygons:
@@ -166,9 +198,9 @@ class Refiner(OCRAbstractWorker):
             if KeyField.direccionp.value in kf:
                 state[6] = True
 
-        polygon_updates: Dict[str, List[int]] = {}
+        polygon_updates: Dict[int, List[int]] = {}
 
-        for _, (poly_id, poly_data) in enumerate(polygons.items()):
+        for idx, (poly_id, poly_data) in enumerate(polygons.items()):
             if poly_data.key_field is not None:
                 continue
 
@@ -177,27 +209,30 @@ class Refiner(OCRAbstractWorker):
 
             if key_field is None:
                 continue
-            
+
             polygon_updates[poly_id] = [key_field]
 
         if polygon_updates:
             return manager.update_key_field(polygon_updates)
-            
+
         return False
-            
+
     def preprocess_text(self, manager: DataFormatter) -> bool:
         if not manager.workflow or not manager.workflow.polygons:
             logger.warning("Semantic Clasificator no tiene polígonos para procesar")
             return False
-            
+
         polygons = manager.workflow.polygons if manager.workflow else {}
         if not polygons:
             logger.error("No hay polygons para procesar")
             return False
-        
-        final_polygons: Dict[str, Dict[str, Any]] = {}
-        
-        for _, (poly, poly_data) in enumerate(polygons.items()):
+
+        final_polygons: Dict[int, Dict[str, Any]] = {}
+
+        for i, (poly, poly_data) in enumerate(polygons.items()):
+            if i != poly:
+                raise KeyError("CAUSO DISPATIDAD: PREPROCESAMIENTO")
+
             text = poly_data.ocr_text or ""
             sc = poly_data.semantic_clasification
             kf = poly_data.key_field
@@ -212,16 +247,16 @@ class Refiner(OCRAbstractWorker):
             elif len(text) < 2:
                 final_polygons[poly] = {"text": text}
                 continue
-            
+
             elif text.isalpha():
                 final_polygons[poly] = {"text": text}
                 continue
-                
+
             if contains_quantitative(text):
                 qtext = get_cuants(text)
                 if self.refined_text:
                     logger.info(f"POTENCIAL CUANTS: '{text}' -> '{qtext}'")
-                    
+
                 if qtext != text and self.refined_text:
                     logger.info(f"CUANT ENCONTRADO: '{poly}' | Text: '{text}' -> '{set(text.split(" ")).difference(set(qtext.split(" ")))}' → '{qtext}'")
                 text = qtext

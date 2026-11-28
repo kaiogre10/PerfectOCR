@@ -41,8 +41,6 @@ if config_service.test_wf_model:
     system_service.cleanup_project()
     sys.exit()
 
-system_service.clear_output_folders()
-
 from app.main_builder import MainBuilder
 import services.output_service as output_service
 

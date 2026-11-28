@@ -26,7 +26,7 @@ class GeometryDetector(ImagePrepAbstractWorker):
         self.cropped_output = config.get("cropped_img")
         self.output = config.get("opened")
         self._engine = None
-            
+
     @property
     def engine(self) -> Optional[Any]:
         if self._engine is None:
@@ -38,19 +38,19 @@ class GeometryDetector(ImagePrepAbstractWorker):
                 return None
 
         return self._engine
-        
+
     def process(self, context: Dict[str, Any], manager: DataFormatter) -> bool:
         try:
             engine = self.engine
             if engine is None:
                 logger.error("Paddle DET no inicializado.")
                 return False
-            
+
             copy_ptr, full_imag = manager.get_img_copy()
             if full_imag is None or not copy_ptr:
                 logger.error(f"No se pudo sacar la copia en el Formatter")
                 return False
-            
+
             full_imag = binarice_img(full_imag)
             full_imag = morph_operations(full_imag, self.kernel, self.iterations)
 
@@ -71,26 +71,26 @@ class GeometryDetector(ImagePrepAbstractWorker):
 
             time_buff = time.perf_counter()
             arr_ptr = manager.get_array_buffer(rows=len(polygons), cols=len(polygons[0]), channels=len(polygons[0][0]), dtype=self.bboxes_type)
-            
-            logger.warning(f"PUNTERO LIST PADDLE: {arr_ptr}")
-            
+
+            logger.debug(f"PUNTERO LIST PADDLE: {arr_ptr}")
+
             if not arr_ptr:
                 logger.error(f"NO SE PUDO CREAR BUFFER PARA LOS BBOXES)")
                 return False
 
             list_bbox = ArrayBuffer(arr_ptr, 3, self.bboxes_type).data
-            
+
             np.copyto(dst=list_bbox, src=polygons, casting='unsafe')
             padding = self.padding
-            
+
             c_centroids, c_bboxes, all_crops, crop_ptr = arrays.compute_polygons_geometry(arr_ptr, image_ptr, padding)
-            
+
             if c_bboxes and c_centroids and all_crops and crop_ptr:
                 try:
                     manager.delete_buffers([image_ptr, arr_ptr])    # Liberar imagen completa inmediatamente
                 except AssertionError as e:
                     logger.exception(f"ERROR ELIMINANDO IMAGEN Y BBOXES, {e}", exc_info=True)
-                logger.warning("IMAGEN Y BBOXES ELIMINADOS")
+                logger.debug("IMAGEN Y BBOXES ELIMINADOS")
 
             else:
                 ptr_todel: List[int] = []
@@ -103,24 +103,25 @@ class GeometryDetector(ImagePrepAbstractWorker):
 
                 if not manager.delete_buffers(ptr_todel):
                     raise AssertionError("NO SE PUDIERON LIBERAR LOS PUNTEROS DE GEOMETRIA")
-                
+
                 return False
 
-            logger.warning(f"PUNTEROS A LAS CROPPED: {crop_ptr}")
+            logger.debug(f"PUNTEROS A LAS CROPPED: {crop_ptr}")
 
             # list_centroids = ArrayBuffer(arr_ptr=c_centroids, dtype=self.centroids_type).data
             # list_reshape_bbox = ArrayBuffer(arr_ptr=c_bboxes, dtype=self.bboxes_type).data
 
-            logger.warning(f"TIEMPO BUFF_ARRAY: {time.perf_counter() - time_buff:.6f}'s")
+            logger.debug(f"TIEMPO BUFF_ARRAY: {time.perf_counter() - time_buff:.6f}'s")
 
-            # np.maximum(0, all_bboxes[:, 0] - self.padding, out=all_bboxes[:, 0], dtype=self.bboxes_type)
+
+        # np.maximum(0, all_bboxes[:, 0] - self.padding, out=all_bboxes[:, 0], dtype=self.bboxes_type)
             # np.maximum(0, all_bboxes[:, 1] - self.padding, out=all_bboxes[:, 1], dtype=self.bboxes_type)      ESto se queda por ser el layout original
             # np.minimum(img_cols, all_bboxes[:, 2] + self.padding, out=all_bboxes[:, 2], dtype=self.bboxes_type)
             # np.minimum(img_rows, all_bboxes[:, 3] + self.padding, out=all_bboxes[:, 3], dtype=self.bboxes_type)
             # valid_bbox_mask = (all_bboxes[:, 2] > all_bboxes[:, 0]) & (all_bboxes[:, 3] > all_bboxes[:, 1])
 
             if manager.create_polygons([c_bboxes, c_centroids, all_crops, crop_ptr]):
-                logger.warning("CROPS Y GEOMETRIA GENERADOS CON EXITO")
+                logger.debug("CROPS Y GEOMETRIA GENERADOS CON EXITO")
                 return True
             logger.critical("GeometryDetector: Fallo al estructurar polígonos.")
         except Exception as e:
@@ -136,7 +137,7 @@ class GeometryDetector(ImagePrepAbstractWorker):
 
     #         # Índice original de cada contorno
     #         contour_ids = metrics[:, 0]
-            
+
     #         c_x = metrics[:, 5][:, None]
     #         c_y = metrics[:, 6][:, None]
 
@@ -174,13 +175,13 @@ class GeometryDetector(ImagePrepAbstractWorker):
     #         # Resultado final: [contour_original_idx, bbox_original_idx]
     #         mapped = np.column_stack([contour_ids, bbox_original_ids]).astype(np.int16)
 
-    #         # inv_mapped_ids = np.compress(mapped[:, 1] < 0, mapped, 0) 
+    #         # inv_mapped_ids = np.compress(mapped[:, 1] < 0, mapped, 0)
     #         mapped_ids = np.compress(mapped[:, 1] >= 0, mapped, 0)
 
     #         conts_bbbox = np.bincount(mapped_ids[:, 1])
     #         # logger.info("Contornos por bbox:"
     #         #             "\n"f"{conts_bbbox}")
-            
+
     #         for poly in polygons_list:
     #             idx = int(poly["poly_index"])
     #             poly["contours_count"] = int(conts_bbbox[idx])
@@ -191,9 +192,9 @@ class GeometryDetector(ImagePrepAbstractWorker):
     #         # if full_img is None:
     #         #     logger.error(f"No Hay full_img en el Formatter")
     #         #     return polygons_list
-            
+
     #         # min_bboxes = [p["polygon_coords"] for p in polygons_list if p["poly_index"] in min_indx]
-            
+
     #         # inv_valid_cont = [int(idx) for idx in inv_mapped_ids[:, 0].tolist()]
     #         # valid_cont = [int(idx) for idx in mapped_ids[:, 0].tolist()]
 
@@ -208,6 +209,5 @@ class GeometryDetector(ImagePrepAbstractWorker):
     #             # save_shapes(image_name, "not_valid", full_img, context["output_paths"], contours1, min_bboxes)
     #         return polygons_list
     #     except ValueError as e:
-    #         logger.warning(f"Error de contornos: {e}", exc_info=True)
+    #         logger.debug(f"Error de contornos: {e}", exc_info=True)
     #         return polygons_list
-    

@@ -2,6 +2,7 @@
 cmake_minimum_required(VERSION 3.25)
 add_custom_command(
     OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/image.cpp"
+        # "${CYTHON_DEBUG_OUTPUT_DIR}/image.html"
     COMMAND ${Python3_EXECUTABLE} -m cython --cplus -3
             -I "${CMAKE_SOURCE_DIR}"
             -I "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -9,6 +10,9 @@ add_custom_command(
             -I "${CMAKE_SOURCE_DIR}/bidings/compiled_utils"
             "${CMAKE_CURRENT_SOURCE_DIR}/image.pyx"
             -o "${CMAKE_CURRENT_SOURCE_DIR}/image.cpp"
+    # COMMAND ${CMAKE_COMMAND} -E rename
+    #         "${CMAKE_CURRENT_SOURCE_DIR}/image.html"
+    #         "${CYTHON_DEBUG_OUTPUT_DIR}/image.html"
     DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/image.pyx"
             "${CMAKE_SOURCE_DIR}/bidings/container/container.pxd"
             "${CMAKE_SOURCE_DIR}/bidings/container/workers.pxd"

@@ -18,14 +18,14 @@ class ImageBuffer:
         if self._data is None:
             if not self._img_ptr:
                 raise AttributeError("Se requiere 'img_ptr' o 'data' para obtener el arreglo.")
-            
+
             if not isinstance(self._img_ptr, int):  # type: ignore
                 raise ValueError("TYṔO DE PUNTERO INVÁLIDO")
-            
+
             self._data = image.get_image_array(self._img_ptr, self._dtype)
             if self._data.size < 1:
                 return None
-            
+
         return self._data
 
     @property
@@ -50,7 +50,7 @@ class ImageBuffer:
     @property
     def size(self) -> int:
         return self.data.size # type: ignore
-    
+
 class ArrayBuffer:
     """Contenedor de direcciones en memoria para estructuras de datos en buffer de C"""
     __slots__ = ('_arr_ptr', '_data', '_shape', "_dims", "_dtype")
@@ -62,17 +62,17 @@ class ArrayBuffer:
         self._shape: Optional[Tuple[int, ...]] = None
 
     @property
-    def data(self) -> np.ndarray[Any, Any]:
+    def data(self) -> Optional[np.ndarray[Any, Any]]:
         if self._data is None:
             if not isinstance(self._arr_ptr, int):  # type: ignore
                 raise ValueError("Se requiere 'arr_ptr' o 'data' para obtener el arreglo.")
-            
+
             self._data = arrays.get_array(self._arr_ptr, self._dtype, self._dims)
             if self._dims == 2 or self._dims == 0:
                 self._shape = self._data.shape[:2]
             if self._dims ==3:
                 self._shape = self._data.shape
-                
+
         return self._data
 
     @property

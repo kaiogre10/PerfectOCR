@@ -402,42 +402,6 @@ def get_brands(text: str) -> bool:
     """Experimental: LOCALIZA SI UN STRING ES UNA MARCA COMERCIAL"""
     return False if len(text) < 3 else bool(_labels_pattern.fullmatch(text))
 
-def clasify_words(polygons: Dict[str, Any]) -> Dict[str, Tuple[List[int], int]]:
-    final_results: Dict[str, Tuple[List[int], int]] = {}
-    for _, (pid, polygon) in enumerate(polygons.items()):
-        s = polygon.ocr_text or ""
-        s = s.strip()
-        if not s:
-            final_results[pid] = ([SemantiClass.NOISE], 0)
-            # #  logger.info(f"VACIO 1ro: '{s}'")
-            continue
-
-        if polygon.key_field is not None and SemantiClass.UNIQUE in polygon.semantic_clasification:
-            # logger.info(f"Poligono {pid} con {polygon.key_field} keyfield existente, no se clasifica '{polygon.ocr_text or ""}'")
-            final_results[pid] = ([SemantiClass.UNIQUE], 0)
-            continue
-
-        tokens = s.split(" ")
-
-        if len(tokens) == 1:
-            t_class, t_cuant = classify_token(tokens[0])
-            final_results[pid] = ([t_class], t_cuant)
-            continue
-
-        else:
-            token_classes: List[int] = []
-            poly_total_cuant = 0
-            for t in tokens:
-
-                t_class, t_cuant = classify_token(t)
-                token_classes.append(t_class)
-                poly_total_cuant += t_cuant
-
-            final_results[pid] = (token_classes, poly_total_cuant)
-            continue
-
-    return final_results
-
 def classify_token(s: str) -> Tuple[int, int]:
     """Devuelve: Clasificacion Semantica[0], Cantidad de cuantitativos[1]"""
     total_text = len(s)

@@ -98,7 +98,8 @@ def build_from_dir(objetives: Iterable[str], search_root: Optional[str] = None, 
         skip_names: Tuple[str, ...] = tuple("")
 
     if project_root is None and search_root is None:
-        raise TypeError("AMBOS ROOTS SON NONE")
+        TypeError("AMBOS ROOTS SON NONE")
+        return []
 
     elif search_root is None:
         dir_scoope = project_root
