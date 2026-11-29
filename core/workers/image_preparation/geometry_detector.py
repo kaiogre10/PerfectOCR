@@ -50,11 +50,13 @@ class GeometryDetector(ImagePrepAbstractWorker):
             if full_imag is None or not copy_ptr:
                 logger.error(f"No se pudo sacar la copia en el Formatter")
                 return False
-
+            logger.warning(f"PUNTERO COPIA VALIDO: {hex(copy_ptr)}")
             full_imag = binarice_img(full_imag)
             full_imag = morph_operations(full_imag, self.kernel, self.iterations)
+            logger.warning(f"PUNTERO DESPUES DE BINARIZAR: {hex(copy_ptr)}")
 
             polygons: List[List[List[float]]] = engine.ocr(img=full_imag, det=True, cls=False, rec=False)[0]
+            
             if not manager.free_buffer(copy_ptr):
                 raise RuntimeError("ERROR LIBERANDO COPIA EN MANAGER")
 

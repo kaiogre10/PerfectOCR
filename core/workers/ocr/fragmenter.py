@@ -165,6 +165,7 @@ class Fragmenter(OCRAbstractWorker):
         new_polys: List[Any] = []
         proportions = [float(frag_len) / float(total_chars) for frag_len in frag_char_lengths]
         idx = polygon.poly_index
+        logger.warning(f"id: {idx}")
         geom_parts = fragment_geometry_horizontal(idx, geometry_ptrs, num_fragments=total_fragments, proportions=proportions)
         if not geom_parts:
             return [polygon]

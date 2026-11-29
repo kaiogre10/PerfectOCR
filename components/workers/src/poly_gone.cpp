@@ -2,7 +2,6 @@
 #include "buffer_container.hpp"
 #include <algorithm>
 #include <cstdint>
-#include <stdio.h>
 #include <cstring>
 
 static constexpr size_t bboxes_type = sizeof(int32_t);

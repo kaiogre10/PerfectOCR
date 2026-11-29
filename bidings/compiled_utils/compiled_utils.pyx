@@ -34,7 +34,7 @@ cdef inline size_t _get_dtype_size(char last) noexcept nogil:
         return sizeof(size_t)
     return 0
 
-cdef size_t get_arr_dtype_size(const char* dtype) noexcept:
+cdef size_t get_arr_dtype_size(const char* dtype) noexcept nogil:
     cdef size_t len_type = strlen(dtype)
 
     # Validación mínima de seguridad para dtypes estándar (ej: "int8", "float32")

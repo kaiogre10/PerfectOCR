@@ -2,21 +2,23 @@
 from ..container.container cimport Buffer, get_buffer_ptr, get_array_view, create_new_buffer, check_null_ptr, free_buffer, recover_class, free_buffer_class
 from libc.stddef cimport size_t
 from ..container.workers cimport get_bboxes
+from libc.stdint cimport uintptr_t
 
 cdef enum:
     INVALID_PTR = 0
 
 def create_new_array(int rows, int cols, int channels, const char* dtype_raw):
-    return create_new_buffer(rows, cols, channels, dtype_raw)
-    
-def get_array(size_t arr_ptr, const char* dtype, int dims):
+    cdef Buffer* new_array = create_new_buffer(rows, cols, channels, dtype_raw)
+    return <uintptr_t>new_array
+
+def get_array(uintptr_t arr_ptr, const char* dtype, int dims):
     return get_array_view(arr_ptr, dtype, dims)
 
-def release_array(size_t ptr_addr):
+def release_array(uintptr_t ptr_addr):
     free_buffer(ptr_addr)
     return None
 
-def compute_polygons_geometry(size_t arr_ptr, size_t image_ptr, int padding):
+def compute_polygons_geometry(uintptr_t arr_ptr, uintptr_t image_ptr, int padding):
     cdef Buffer* bboxes_ptr = get_buffer_ptr(arr_ptr)
     if check_null_ptr(bboxes_ptr):
         free_buffer(image_ptr)
@@ -58,7 +60,7 @@ def compute_polygons_geometry(size_t arr_ptr, size_t image_ptr, int padding):
         free_buffer(image_ptr)
         free_buffer_class(geometry)
         raise TypeError("PUNTEROS NULOS DE BBOXES")
-            
+
     cdef Buffer* all_images = recover_class(buffer_cropp, geometry)
 
-    return <size_t>centroids, <size_t>bboxs, <size_t>all_images, <size_t>geometry
+    return <uintptr_t>centroids, <uintptr_t>bboxs, <uintptr_t>all_images, <uintptr_t>geometry

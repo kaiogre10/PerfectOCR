@@ -49,7 +49,7 @@ class DataFormatter:
             logger.error(f"No se pudo almacenar el puntero: {e}", exc_info=True)
             return False
 
-        logger.warning(f"PUNTERO ALMACENADO: '{img_ptr}'")
+        logger.warning(f"PUNTERO ALMACENADO: '{hex(img_ptr)}'")
         return True
 
     def create_workflow(self, image_path: bytes, image_name: str):
@@ -205,7 +205,7 @@ class DataFormatter:
             raise TypeError("NO SE INGRESO TYPO DE ARRAY")
 
         arr_ptr = arrays.create_new_array(rows, cols, channels, dtype)
-        logger.warning(f"'{worker}'-{line}  SOLICITO: '{arr_ptr}'")
+        logger.warning(f"'{worker}'-{line}  SOLICITO: '{hex(arr_ptr)}'")
         if not arr_ptr or not isinstance(arr_ptr, int): # type: ignore
             raise RuntimeError("POSIBLE MEMMORY LEAK")
 
@@ -240,7 +240,7 @@ class DataFormatter:
         if not copy_ptr:
             return None, None
 
-        logger.warning(f"'{worker}'-{line}  SOLICITO: '{copy_ptr}'")
+        logger.warning(f"'{worker}'-{line}  SOLICITO: '{hex(copy_ptr)}'")
         full_img = ImageBuffer(copy_ptr, image_type).data
         return copy_ptr, full_img
 
@@ -268,7 +268,7 @@ class DataFormatter:
                 return False
 
             if worker != "data_formatter.py":
-                logger.warning(f"'{worker}' LIBERO COPIA {copy_ptr} en linea: '{line}'")
+                logger.warning(f"'{worker}' LIBERO COPIA {hex(copy_ptr)} en linea: '{line}'")
             copy_ptr = None
             del copy_ptr
             return True
@@ -303,7 +303,7 @@ class DataFormatter:
     def update_image(self, new_ptr: int) -> bool:
         worker, _ = get_caller_info()
         try:
-            logger.warning(f"'{worker}' LIBERO COPIA")
+            logger.warning(f"'{worker}' LIBERO {hex(new_ptr)} COPIA")
 
             if not self.create_image(new_ptr):
                 raise ReferenceError(f"ERROR CREANDO BUFFER ACTUALIZADO: {new_ptr}")
@@ -344,7 +344,7 @@ class DataFormatter:
         self.workflow.polygons = polygon_to_free
         logger.debug("Todas las imágenes recortadas han sido liberadas de memoria")
 
-    def update_ocr_results(self, final_results: Dict[int, Dict[str, str]]) -> bool:
+    def update_ocr_results(self, final_results: Dict[int, Dict[str, Any]]) -> bool:
         """Actualiza los resultados de OCR en las dataclasses de polígonos."""
         worker, _ = get_caller_info()
         try:

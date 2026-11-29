@@ -1,5 +1,6 @@
 # container.pxd
 from libc.stddef cimport size_t
+from libc.stdint cimport uintptr_t
 from libcpp cimport bool
 from ..compiled_utils.compiled_utils cimport get_arr_dtype_size, array_view, validate_arr_vals
 
@@ -24,14 +25,15 @@ cdef extern from "buffer_container.hpp" nogil:
     size_t buffer_container_size() noexcept
 
 cdef inline bool check_null_ptr(Buffer* ptr_addr) noexcept nogil:
-    return ptr_addr == NULL or <size_t>ptr_addr < 1 # Devuelve True si es invalido
+    return ptr_addr == NULL or <uintptr_t>ptr_addr < 1 # Devuelve True si es invalido
 
-cdef inline Buffer* get_buffer_ptr(size_t ptr_addr) noexcept nogil:
+cdef inline Buffer* get_buffer_ptr(uintptr_t ptr_addr) noexcept nogil:
     if ptr_addr < 1:
         return NULL
+        
     return <Buffer*>ptr_addr
 
-cdef inline void free_buffer(size_t ptr_addr) noexcept:
+cdef inline void free_buffer(uintptr_t ptr_addr) noexcept:
     cdef Buffer* buff = get_buffer_ptr(ptr_addr)
     if not check_null_ptr(buff):
         destroy_buffer(buff)
@@ -62,21 +64,21 @@ cdef inline void* get_data(Buffer* buff_ptr) noexcept nogil:
 cdef inline size_t* get_data_sizet(Buffer* buff_ptr) noexcept nogil:
     return buff_ptr.get_sizet_buffer()
 
-cdef inline size_t create_new_buffer(int rows, int cols, int channels, const char* dtype_raw) noexcept:
+cdef inline Buffer* create_new_buffer(int rows, int cols, int channels, const char* dtype_raw) noexcept:
     if not validate_arr_vals(rows, cols, channels):
-        return 0
+        return NULL
 
     cdef size_t bad_dtype = get_arr_dtype_size(dtype_raw)
     if bad_dtype < 1:
-        return 0
+        return NULL
 
     cdef Buffer* buff = _create_memmory_buffer(rows, cols, channels, bad_dtype)
     if check_null_ptr(buff):
-        return 0
+        return NULL
 
-    return <size_t>buff
+    return buff
 
-cdef inline object get_array_view(size_t arr_ptr, const char* dtype, int dims) noexcept:
+cdef inline object get_array_view(uintptr_t arr_ptr, const char* dtype, int dims) noexcept:
     cdef Buffer* new_array = get_buffer_ptr(arr_ptr)
     if check_null_ptr(new_array):
         return 0
@@ -118,7 +120,7 @@ cdef inline size_t* get_all_buffer_addrs_size(Buffer* aos, size_t n) noexcept:
 
     return result
 
-cdef inline void free_crops(size_t cropped_buffer_ptr, size_t addr_aos, size_t total_crops) noexcept:
+cdef inline void free_crops(uintptr_t cropped_buffer_ptr, uintptr_t addr_aos, size_t total_crops) noexcept:
     cdef Buffer* aos = get_buffer_ptr(addr_aos)  # Crops
     cdef size_t* buffer_list_ptr = get_all_buffer_addrs_size(aos, total_crops)
     list_ptr = [buffer_list_ptr[i] for i in range(total_crops)]   # LIsta de punteros para python

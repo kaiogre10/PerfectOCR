@@ -157,7 +157,7 @@ def fragment_geometry_horizontal(idx: int, geometry: int, num_fragments: int, pr
     #     return [{"bounding_box": bbox, "centroid": centroid}]
     bbox: np.ndarray[Any, np.dtype[np.float32]] = ArrayBuffer(geometry, dims=2, dtype=b"float32").data
 
-    logger.warning(f"{np.array2string(bbox[idx], precision=5, suppress_small=True)}")
+    logger.warning(f"{np.array2string(bbox[idx], suppress_small=True)}")
     xmin, ymin, xmax, ymax = bbox[:, 0], bbox[:, 1], bbox[:, 2], bbox[:, 3]
     width = xmax - xmin
 

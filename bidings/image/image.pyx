@@ -1,10 +1,12 @@
 # cython: language_level=3, boundscheck=False, wraparound=False, cdivision=True, nonecheck=False, initializedcheck=False, embedsignature=True
 from libc.stddef cimport size_t
 from libc.string cimport memcpy
+from libc.stdint cimport uintptr_t
 from ..container.container cimport Buffer, get_buffer_ptr, create_new_buffer, get_array_view, check_null_ptr, get_rows, get_cols, get_size, get_data, free_buffer, get_all_buffer_addrs_size, free_crops
 from ..container.workers cimport load_image, rotate_image, check_loader
+from libcpp cimport bool
 
-cdef inline size_t NULL_PYTHON_PTR = 0
+cdef inline uintptr_t NULL_PYTHON_PTR = <uintptr_t>0
 
 def elemental_params(bool val):
     return check_loader(val)
@@ -14,16 +16,16 @@ def load(const char* filepath):
     if check_null_ptr(buffer):
         return NULL_PYTHON_PTR
 
-    return <size_t>buffer
+    return <uintptr_t>buffer
 
-def get_image_array(size_t ptr_addr, const char* dtype_raw):
+def get_image_array(uintptr_t ptr_addr, const char* dtype_raw):
     return get_array_view(ptr_addr, dtype_raw, 0)
 
-def release_img(size_t ptr_addr):
+def release_img(uintptr_t ptr_addr):
     free_buffer(ptr_addr)
     return None
 
-def release_crops(size_t cropped_buffer_ptr, size_t addr_aos, size_t total_crops):
+def release_crops(uintptr_t cropped_buffer_ptr, uintptr_t addr_aos, size_t total_crops):
     free_crops(cropped_buffer_ptr, addr_aos, total_crops)
     return None
 
@@ -38,9 +40,9 @@ def rotate(size_t ptr_addr, double angle, double center_x, double center_y):
     if check_null_ptr(rotated):
         return NULL_PYTHON_PTR
 
-    return <size_t>rotated
+    return <uintptr_t>rotated
 
-def copy_image(size_t ptr_addr, const char* dtype):
+def copy_image(uintptr_t ptr_addr, const char* dtype):
     cdef Buffer* buffer = get_buffer_ptr(ptr_addr)
     if check_null_ptr(buffer):
         return NULL_PYTHON_PTR
@@ -49,8 +51,7 @@ def copy_image(size_t ptr_addr, const char* dtype):
     cdef int rows = get_rows(buffer)
     cdef int channels = 1
 
-    cdef size_t copy = create_new_buffer(rows, cols, channels, dtype)
-    cdef Buffer* new_buffer = get_buffer_ptr(copy)
+    cdef Buffer* new_buffer = create_new_buffer(rows, cols, channels, dtype)
 
     if check_null_ptr(new_buffer):
         return NULL_PYTHON_PTR
@@ -60,7 +61,7 @@ def copy_image(size_t ptr_addr, const char* dtype):
     cdef size_t total_bytes = get_size(buffer)
 
     memcpy(new_data, old_data, total_bytes)
-    return <size_t>new_buffer
+    return <uintptr_t>new_buffer
 
 def get_crops_ptr(size_t grouped_crops, size_t total_buffers):
     """No acepta individuales"""
