@@ -9,7 +9,7 @@ from typing import List, Any, Optional, Tuple, Dict, Sequence
 from utils.compiled_funcs import validate_quant_chars
 from core.assets.assets import DENSITY_ENCODER, CUANT_CHAR, VECTOR_DUMMIE, VECT_REF, ZERO_DEC, PI_DIV, SMALL_NUM, DUMMY_NORM
 from domain.class_models import SemantiClass, DataKeys
-from domain.buffer_handler import ArrayBuffer
+from bidings.arrays import get_array_view_2d_int32, get_array_view_1d_int32
 
 _small_num = SMALL_NUM
 _pi_div = PI_DIV
@@ -141,26 +141,37 @@ def soft_histogram(metrics: np.ndarray[Any, Any]) -> Tuple[int, float]:
 #     clustering = DBSCAN(eps=eps, min_samples=min_samples, metric=metric)
 #     return np.asarray(clustering.fit_predict(features), np.int16)
 
+def fragment_geometry_horizontal_vec(proportions: List[float], new_idx_ptr: int, new_poly_class: Any, orignal_bboxes: int):
+    buffer_idx: np.ndarray[Any, np.dtype[np.int32]] = np.asarray(get_array_view_1d_int32(new_idx_ptr), dtype=np.int32, order='C')
+    buffer_bboxes: np.ndarray[Any, np.dtype[np.int32]] = np.asarray(get_array_view_2d_int32(orignal_bboxes, 0, 0), dtype=np.int32, order='C')
+    new_bboxes: np.ndarray[Any, np.dtype[np.int32]] = new_poly_class.data
+    proportions = np.asarray(proportions, dtype=np.float32, copy=False, order='C') # type: ignore
+    
+    # Acumulación local de proporciones
+    cumulative = np.cumsum(proportions, dtype=np.float32)
+    group_starts = np.r_[0, np.flatnonzero(np.diff(buffer_idx)) + 1]
+    offsets = np.repeat(cumulative[group_starts] - proportions[group_starts], np.diff(np.r_[group_starts, len(buffer_idx)]))
+    accumulated = cumulative - offsets
+    
+    # Bboxes originales asociados a cada fragmento
+    original = buffer_bboxes[buffer_idx]
+    widths = original[:, 2] - original[:, 0]
+    
+    # Coordenadas horizontales
+    new_bboxes[:, 0] = original[:, 0] + np.rint(widths * (accumulated - proportions)).astype(np.int32)
+    new_bboxes[:, 2] = original[:, 0] + np.rint(widths * accumulated).astype(np.int32)
+    
+    # Herencia vertical
+    new_bboxes[:, 1] = original[:, 1]
+    new_bboxes[:, 3] = original[:, 3]
+
 def fragment_geometry_horizontal(idx: int, geometry: int, num_fragments: int, proportions: Optional[Sequence[float]] = None) -> List[Dict[str, List[Any]]]:
     """
     Fragmenta una geometría en segmentos horizontales (eje X) y devuelve nuevas geometrías
     ordenadas de izquierda a derecha.
-    - **No** modifica dataclasses ni accede a manager/workflow.
     - Si `proportions` es None, divide uniforme.
     - Si se provee `proportions`, debe tener longitud `num_fragments` y su suma debe ser > 0.
-    """
-    # if num_fragments <= 1:
-    #     bbox = getattr(geometry, "bounding_box", [])
-    #     centroid = getattr(geometry, "centroid", [])
-    #     if not bbox or not centroid:
-    #         return []
-    #     return [{"bounding_box": bbox, "centroid": centroid}]
-    bbox: np.ndarray[Any, np.dtype[np.float32]] = ArrayBuffer(geometry, dims=2, dtype=b"float32").data
-
-    logger.warning(f"{np.array2string(bbox[idx], suppress_small=True)}")
-    xmin, ymin, xmax, ymax = bbox[:, 0], bbox[:, 1], bbox[:, 2], bbox[:, 3]
-    width = xmax - xmin
-
+    """    
     if proportions is None:
         props = np.full((num_fragments,), 1.0 / float(num_fragments), dtype=np.float32, order="C")
     else:
@@ -173,17 +184,21 @@ def fragment_geometry_horizontal(idx: int, geometry: int, num_fragments: int, pr
 
         props = props / total
 
-    geoms: List[Dict[str, List[Any]]] = []
+    bboxs = get_array_view_2d_int32(geometry, idx, 1)
+    bbox = np.asarray(bboxs).reshape(-1)
+
+    xmin, ymin, xmax, ymax = bbox
+    width = xmax - xmin
+    geoms: List[Dict[str, Any]] = []
     current_x = xmin
 
     for i in range(num_fragments):
         frag_width = float(props[i]) * width
         new_xmax = xmax if i == (num_fragments - 1) else (current_x + frag_width)
 
-        new_bbox = np.asarray([current_x, ymin, new_xmax, ymax], dtype=np.float32, order="C")
-        # logger.warning(f"GEM PARTS: {np.array2string(new_bbox, precision=5, suppress_small=True)}")
-        new_centroid = [(current_x + new_xmax) / 2.0, (ymin + ymax) / 2.0]
-        geoms.append({"bounding_box": new_bbox, "centroid": new_centroid})
+        new_bbox = np.asarray([current_x, ymin, new_xmax, ymax], dtype=np.int32, order="C")
+        logger.info(f"GEM PARTS: {np.array2string(new_bbox)}")
+        geoms.append({"bounding_box": new_bbox})
 
         current_x = new_xmax
 

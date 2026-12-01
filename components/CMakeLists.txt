@@ -4,7 +4,6 @@ cmake_minimum_required(VERSION 3.25)
 project(components LANGUAGES C CXX)
 
 add_subdirectory(c_utils)
-add_subdirectory(file_handler)
 add_subdirectory(buffer_container)
 
 # 2. Interfaces de Exportación (Compilación SHARED)

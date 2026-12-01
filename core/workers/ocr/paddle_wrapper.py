@@ -75,7 +75,7 @@ class PaddleOCRWrapper(OCRAbstractWorker):
 
             polygon_ids = [pdx.polygon_id for pdx in polygons.values() if pdx.cropped_img]
 
-            image_list = elevate_dims(polygons)
+            image_list = elevate_dims(polygons, manager)
             manager.delete_cropped_images()
             if not image_list:
                 logger.error(f"NO SE ELEVARON CORRECTAMENTE LAS DIMENSIONES")

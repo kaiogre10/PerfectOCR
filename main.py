@@ -45,6 +45,7 @@ from app.main_builder import MainBuilder
 import services.output_service as output_service
 
 def main():
+    log_service.setup_logging(config_service.log_params)
     workflow_report = system_service.count_and_plan(config_service.input_paths)
     if not workflow_report and not config_service.no_activate_modules:
         system_service.cleanup_project_cache()

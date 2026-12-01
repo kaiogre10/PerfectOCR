@@ -18,5 +18,6 @@ target_link_directories(c_utils PRIVATE
 target_link_libraries(c_utils PRIVATE
     opencv_core
     opencv_imgproc
+    opencv_imgcodecs
     ${OS_FRONTIER_LIBS}
 )

@@ -34,10 +34,10 @@ pipeline_secuence:
   ocr_stager:
     - "paddle_wrapper"
     - "text_refiner"
-    - "data_finder"
+    # - "data_finder"
 
   vectorization_stager:
-    - "lineal"
+    # - "lineal"
     - "cos_sim"
     - "table_structurer"
     - "math_max"
@@ -56,7 +56,7 @@ log_config:
 
   log_params:
     console_level: "WARNING"
-    file_level: "WARNING"
+    file_level: "INFO"
     console_format: "%(asctime)s - %(filename)s:%(lineno)d - %(message)s"
     file_format: "%(filename)s:%(lineno)d - %(message)s"
     date_format: "%H:%M:%S"

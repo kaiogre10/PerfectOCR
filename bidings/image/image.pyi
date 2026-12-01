@@ -14,12 +14,11 @@ def load(filepath: bytes) -> int:
         RuntimeError: Si la imagen no se puede cargar o no es de 1 canal.
     """
 
-def get_image_array(ptr_addr: int, dtype: bytes) -> np.ndarray[Any, np.dtype[np.uint8]]:
+def get_image_array(ptr_addr: int) -> np.ndarray[Any, np.dtype[np.uint8]]:
     """Devuelve un array NumPy de la imagen.
 
     Warning:
         El array NO es dueño de la memoria. No llames a release() mientras
-        el array siga vivo. Haz una copia con .copy() si necesitas independencia.
     """
 
 def release_img(ptr_addr: int) -> None:

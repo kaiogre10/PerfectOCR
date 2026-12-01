@@ -1,23 +1,19 @@
 # services/logs_service.py
-import logging
 import os
 import sys
 from contextlib import contextmanager
 from datetime import datetime
 import inspect
-from core.assets.patterns import paddle_silence
+import logging
+# from core.assets.patterns import paddle_silence
 from typing import Tuple, Optional, Dict, Any
 from domain.class_models import TypeModels
 
-_paddle_silence = paddle_silence
+# _paddle_silence = paddle_silence
 
 LOG_TRACE_FORMAT = "%H:%M:%S"
 EXTRA_FILE_LOGS = []
-project_root: str = ""
-
-def set_project_root(PROJECT_ROOT: str):
-    global project_root
-    project_root = PROJECT_ROOT
+project_root: str
 
 def _now():
     return datetime.now()
@@ -33,17 +29,21 @@ def get_caller_info() -> Tuple[str, str]:
 def get_logging_info(get_caller_inf: Tuple[str, str], date_format: str) -> str:
     return f"{get_time_stamp(_now(), date_format)} {get_caller_inf[0]}:{get_caller_inf[1]} -"
 
+def set_project_root(PROJECT_ROOT: str):
+    global project_root
+    project_root = PROJECT_ROOT
+
 def setup_logging(config: Dict[str, str]) -> None:
     """
     Inicializa los descriptores de archivo y la salida por consola.
     Debe invocarse antes de cualquier operación de registro en el sistema.
     """
-    console_level = config.get("console_level", "")
-    file_level = config.get("file_level", "")
-    console_format = config.get("console_format", "")
-    file_format = config.get("file_format", "")
-    DATE_FORMAT = config.get("date_format", "")
-    temp_path_file = config.get("temp_path_file", "")
+    console_level = config["console_level"]
+    file_level = config["file_level"]
+    console_format = config["console_format"]
+    file_format = config["file_format"]
+    DATE_FORMAT = config["date_format"]
+    temp_path_file = config["temp_path_file"]
     
     _log_root = logging.getLogger()
     if _log_root.hasHandlers():
@@ -75,8 +75,9 @@ def setup_logging(config: Dict[str, str]) -> None:
 
 def _add_file_handler(log_root: logging.Logger, project_root: str, filename: str, level: str, formatter: logging.Formatter) -> None:
     path = os.path.join(project_root, filename)
-    if not os.path.exists(path):
+    if not os.path.isfile(path):
         open(path, "a", encoding=TypeModels.UTF8.value).close()
+    
 
     handler = logging.FileHandler(path, mode="w", encoding=TypeModels.UTF8.value)
     handler.setFormatter(formatter)

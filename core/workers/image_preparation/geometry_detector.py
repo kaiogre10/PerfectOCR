@@ -7,7 +7,6 @@ from app.models_builder import ModelsBuilder
 from core.contracts.abstract_worker import ImagePrepAbstractWorker
 from domain.data_formatter import DataFormatter
 from utils.image_utils import binarice_img, morph_operations
-from domain.buffer_handler import ArrayBuffer
 from bidings import arrays
 
 logger = logging.getLogger(__name__)
@@ -46,17 +45,19 @@ class GeometryDetector(ImagePrepAbstractWorker):
                 logger.error("Paddle DET no inicializado.")
                 return False
 
-            copy_ptr, full_imag = manager.get_img_copy()
-            if full_imag is None or not copy_ptr:
+            copyimg = manager.get_img_copy()
+
+            if copyimg is None:
                 logger.error(f"No se pudo sacar la copia en el Formatter")
                 return False
-            logger.warning(f"PUNTERO COPIA VALIDO: {hex(copy_ptr)}")
+            
+            full_imag  = copyimg[1].data
             full_imag = binarice_img(full_imag)
             full_imag = morph_operations(full_imag, self.kernel, self.iterations)
-            logger.warning(f"PUNTERO DESPUES DE BINARIZAR: {hex(copy_ptr)}")
 
             polygons: List[List[List[float]]] = engine.ocr(img=full_imag, det=True, cls=False, rec=False)[0]
             
+            copy_ptr = copyimg[0]
             if not manager.free_buffer(copy_ptr):
                 raise RuntimeError("ERROR LIBERANDO COPIA EN MANAGER")
 
@@ -72,17 +73,13 @@ class GeometryDetector(ImagePrepAbstractWorker):
             logger.debug(f"PUNTERO: {image_ptr}")
 
             time_buff = time.perf_counter()
-            arr_ptr = manager.get_array_buffer(rows=len(polygons), cols=len(polygons[0]), channels=len(polygons[0][0]), dtype=self.bboxes_type)
-
-            logger.debug(f"PUNTERO LIST PADDLE: {arr_ptr}")
+            arr_ptr, arr_cls = manager.get_array_buffer(rows=len(polygons), cols=len(polygons[0]), channels=len(polygons[0][0]), dtype=self.bboxes_type)
 
             if not arr_ptr:
                 logger.error(f"NO SE PUDO CREAR BUFFER PARA LOS BBOXES)")
                 return False
 
-            list_bbox = ArrayBuffer(arr_ptr, 3, self.bboxes_type).data
-
-            np.copyto(dst=list_bbox, src=polygons, casting='unsafe')
+            np.copyto(dst=arr_cls.data, src=polygons, casting='unsafe')
             padding = self.padding
 
             c_centroids, c_bboxes, all_crops, crop_ptr = arrays.compute_polygons_geometry(arr_ptr, image_ptr, padding)
@@ -92,6 +89,7 @@ class GeometryDetector(ImagePrepAbstractWorker):
                     manager.delete_buffers([image_ptr, arr_ptr])    # Liberar imagen completa inmediatamente
                 except AssertionError as e:
                     logger.exception(f"ERROR ELIMINANDO IMAGEN Y BBOXES, {e}", exc_info=True)
+
                 logger.debug("IMAGEN Y BBOXES ELIMINADOS")
 
             else:
@@ -108,15 +106,10 @@ class GeometryDetector(ImagePrepAbstractWorker):
 
                 return False
 
-            logger.debug(f"PUNTEROS A LAS CROPPED: {crop_ptr}")
-
-            # list_centroids = ArrayBuffer(arr_ptr=c_centroids, dtype=self.centroids_type).data
-            # list_reshape_bbox = ArrayBuffer(arr_ptr=c_bboxes, dtype=self.bboxes_type).data
-
-            logger.debug(f"TIEMPO BUFF_ARRAY: {time.perf_counter() - time_buff:.6f}'s")
+            logger.info(f"TIEMPO BUFF_ARRAY: {time.perf_counter() - time_buff:.6f}'s")
 
 
-        # np.maximum(0, all_bboxes[:, 0] - self.padding, out=all_bboxes[:, 0], dtype=self.bboxes_type)
+            # np.maximum(0, all_bboxes[:, 0] - self.padding, out=all_bboxes[:, 0], dtype=self.bboxes_type)
             # np.maximum(0, all_bboxes[:, 1] - self.padding, out=all_bboxes[:, 1], dtype=self.bboxes_type)      ESto se queda por ser el layout original
             # np.minimum(img_cols, all_bboxes[:, 2] + self.padding, out=all_bboxes[:, 2], dtype=self.bboxes_type)
             # np.minimum(img_rows, all_bboxes[:, 3] + self.padding, out=all_bboxes[:, 3], dtype=self.bboxes_type)

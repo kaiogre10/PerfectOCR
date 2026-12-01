@@ -12,7 +12,6 @@ set_target_properties(workers PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(workers PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/components/buffer_container/include>
-    $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/components/file_handler/include>
     $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/components/c_utils/include>
     "${OPENCV_INCLUDE_DIR}"
 )
@@ -22,7 +21,6 @@ target_link_directories(workers PRIVATE
 )
 
 target_link_libraries(workers PRIVATE
-    file_handler
     c_utils
     buffer_container
     opencv_core

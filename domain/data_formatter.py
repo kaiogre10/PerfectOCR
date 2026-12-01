@@ -49,7 +49,7 @@ class DataFormatter:
             logger.error(f"No se pudo almacenar el puntero: {e}", exc_info=True)
             return False
 
-        logger.warning(f"PUNTERO ALMACENADO: '{hex(img_ptr)}'")
+        logger.debug(f"PUNTERO ALMACENADO: '{hex(img_ptr)}'")
         return True
 
     def create_workflow(self, image_path: bytes, image_name: str):
@@ -58,8 +58,8 @@ class DataFormatter:
             if not self.create_image(image_path):
                 raise RuntimeError("ERROR ALMACENANDO IMAGEN EN MEMORIA")
 
-            ptr = FullImageKey.img_ptr
-            full_img = ImageBuffer(ptr, image_type)
+            img_ptr = FullImageKey.img_ptr
+            full_img = ImageBuffer(img_ptr)
 
             # _dtype = full_img.dtype
             # _rows = full_img.rows
@@ -93,7 +93,7 @@ class DataFormatter:
                 raise
 
             polygons_dataclass: Dict[int, Polygons] = {}
-            sc = int(SemantiClass.DESCRIPTIVE)
+            sc = int(SemantiClass.DESCRIPTIVE.value)
             for idx, croped_ptr in enumerate(results):
                 poly_id = set_ids(idx)
                 # Crear objeto Polygons y agregar al diccionario
@@ -195,21 +195,30 @@ class DataFormatter:
         #     crop = ImageBuffer(ptr).data
         #     save_croped_image(image_name, crop, poly_id)
 
-        logger.warning(f"RECORTADOS: {total_crops} POLIGONOS, {total_bboxes} BBOXES, {total_centroids} CENTROIDS")
+        logger.debug(f"RECORTADOS: {total_crops} POLIGONOS, {total_bboxes} BBOXES, {total_centroids} CENTROIDS")
         return True
 
-    def get_array_buffer(self, rows: int, cols: int, channels: int, dtype: bytes) -> Optional[int]:
-        """Solicita un buffer de memoria a C. Devuelve puntero"""
+    def get_array_buffer(self, rows: int, cols: int, channels: int, dtype: bytes) -> Tuple[int, ArrayBuffer]:
+        """
+        Solicita un buffer de memoria a C. Devuelve puntero y clase almacenadora
+        """
         worker, line = get_caller_info()
         if not dtype:
             raise TypeError("NO SE INGRESO TYPO DE ARRAY")
 
         arr_ptr = arrays.create_new_array(rows, cols, channels, dtype)
-        logger.warning(f"'{worker}'-{line}  SOLICITO: '{hex(arr_ptr)}'")
+        logger.info(f"'{worker}'-{line}  SOLICITO: '{hex(arr_ptr)}'")
         if not arr_ptr or not isinstance(arr_ptr, int): # type: ignore
             raise RuntimeError("POSIBLE MEMMORY LEAK")
+        # Python
+        dims = min(3, (rows > 1) + (cols > 1) + (channels > 1))
+        array_buffer = ArrayBuffer(arr_ptr, dims, dtype)
 
-        return arr_ptr
+        return arr_ptr, array_buffer
+
+    def get_crops(self, arr_ptr: int) -> ImageBuffer:
+        array_buffer = ImageBuffer(arr_ptr)
+        return array_buffer
 
     def get_img_ptr(self) -> int:
         img_ptr = FullImageKey.img_ptr
@@ -232,16 +241,16 @@ class DataFormatter:
         else:
             return cropped_buffer_ptr
 
-    def get_img_copy(self) -> Tuple[Optional[int], Optional[np.ndarray[Any, np.dtype[np.uint8]]]]:
+    def get_img_copy(self) -> Tuple[int, ImageBuffer]:
         """Devuelve puntero[0] y copia de la imagen principal[1] para futuras liberaciones"""
         worker, line = get_caller_info()
         ptr = self.get_img_ptr()
         copy_ptr = image.copy_image(ptr, image_type)
         if not copy_ptr:
-            return None, None
+            raise RuntimeError("NO SE RECIBIO IMAGEN COPIADA")
 
-        logger.warning(f"'{worker}'-{line}  SOLICITO: '{hex(copy_ptr)}'")
-        full_img = ImageBuffer(copy_ptr, image_type).data
+        logger.info(f"'{worker}'-{line}  SOLICITO: '{hex(copy_ptr)}'")
+        full_img = ImageBuffer(copy_ptr)
         return copy_ptr, full_img
 
     def delete_buffers(self, ptr_list: List[int]) -> bool:
@@ -268,7 +277,7 @@ class DataFormatter:
                 return False
 
             if worker != "data_formatter.py":
-                logger.warning(f"'{worker}' LIBERO COPIA {hex(copy_ptr)} en linea: '{line}'")
+                logger.info(f"'{worker}' LIBERO COPIA {hex(copy_ptr)} en linea: '{line}'")
             copy_ptr = None
             del copy_ptr
             return True
@@ -292,13 +301,12 @@ class DataFormatter:
 
             return True
 
-    def get_full_img(self) -> Optional[np.ndarray[Any, np.dtype[np.uint8]]]:
-        ptr = FullImageKey.img_ptr
-        if not ptr:
-            return np.empty(0, dtype=image_type.decode())
+    def get_full_img(self) -> ImageBuffer:
+        img_ptr = FullImageKey.img_ptr
+        if not img_ptr:
+            raise RuntimeError(f"ERROR OBTENIENDO PUNTERO: '{img_ptr}'")
 
-        full_img = ImageBuffer(ptr, image_type)
-        return full_img.data
+        return ImageBuffer(img_ptr)
 
     def update_image(self, new_ptr: int) -> bool:
         worker, _ = get_caller_info()
@@ -333,7 +341,7 @@ class DataFormatter:
         except Exception as e:
             sys.exit(f"ERROR LIBERANDO PUNTEROS AOS: {e}")
 
-        logger.warning("EXITO LIBERANDO CROPPED_IMG")
+        logger.debug("EXITO LIBERANDO CROPPED_IMG")
 
         polygon_to_free: Dict[int, Polygons] = {}
         for idx, (poly_id, polygon) in enumerate(self.workflow.polygons.items()):
@@ -370,7 +378,7 @@ class DataFormatter:
                     continue
 
                 cuant_c = res.get("cuant_chars", 0)
-                sc = res.get("sc", [SemantiClass.DESCRIPTIVE.value])
+                sc = res.get("sc", [int(SemantiClass.DESCRIPTIVE.value)])
 
                 new_idx = set_ids(idx)
                 updated_polygon = dataclasses.replace(
@@ -438,7 +446,7 @@ class DataFormatter:
 
             for idx, (poly_id, key_field) in enumerate(polygon_updates.items()):
                 polygon = self.workflow.polygons[idx]
-                updated_polygon = dataclasses.replace(polygon, key_field=key_field, semantic_clasification=[SemantiClass.UNIQUE], cuant_chars=0)
+                updated_polygon = dataclasses.replace(polygon, key_field=key_field, semantic_clasification=[int(SemantiClass.UNIQUE.value)], cuant_chars=0)
                 self.workflow.polygons[idx] = updated_polygon
                 updated_count += 1
 

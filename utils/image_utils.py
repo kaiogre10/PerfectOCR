@@ -6,7 +6,6 @@ import logging
 from skimage.filters import threshold_sauvola, unsharp_mask #type: ignore
 from core.assets.assets import SMALL_NUM, PI_DIV_INV, C_VALUE, HEIGHT_THRESHOLDS, BLOCK_SIZES_MAP
 from domain.class_models import StringsModels
-from domain.buffer_handler import ImageBuffer
 
 _c_value = C_VALUE
 _height_thresholds = HEIGHT_THRESHOLDS
@@ -19,11 +18,11 @@ logger = logging.getLogger(__name__)
 def make_contiguous(img_arr: np.ndarray[Any, Any]) -> np.ndarray[Any, np.dtype[np.uint8]]:
     return img_arr if img_arr.flags.c_contiguous else np.ascontiguousarray(np.asarray(img_arr, dtype=np.uint8, order='C'), dtype=np.uint8)
 
-def elevate_dims(polygons: Dict[int, Any]) -> List[np.ndarray[Any, np.dtype[np.uint8]]]:
+def elevate_dims(polygons: Dict[int, Any], manager: Any) -> List[np.ndarray[Any, np.dtype[np.uint8]]]:
     extra_dimed: List[np.ndarray[Any, np.dtype[np.uint8]]] = []
     try:
         for _, poly in enumerate(polygons.values()):
-            img = ImageBuffer(poly.cropped_img).data
+            img = manager.get_crops(poly.cropped_img).data
             if img is not None:
                 extra_dimed.append(np.asarray(cv2.cvtColor(src=img, code=cv2.COLOR_GRAY2BGR), dtype=np.uint8, order="C"))
 

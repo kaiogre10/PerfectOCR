@@ -13,7 +13,6 @@ from utils.text_utils import set_ids
 from core.assets.assets import ONE_DEC, ZERO_DEC, ROW_TOL, SC_RANGE
 from services.output_service import save_debug_table
 from domain.class_models import SemantiClass, DataKeys, DataMathDict
-from domain.buffer_handler import ArrayBuffer
 
 _row_tol = ROW_TOL
 _one = ONE_DEC
@@ -51,11 +50,11 @@ class MatrixSolver(VectorizationAbstractWorker):
             corrected_df = self.solve(df, context, manager)
             del context
             if corrected_df.empty:
-                manager.free_buffer(arr_ptr)
+                manager.free_buffer(arr_ptr[0])
                 logger.error("SE DEVOLVIÓ DATA FRAME VACÍO")
                 return False
 
-            manager.free_buffer(arr_ptr)
+            manager.free_buffer(arr_ptr[0])
             if manager.save_final_output(corrected_df, {}):
                 logger.info(f"DataFrame RECONSTRUIDO en {time.perf_counter() - start_time:.6f}'s:\n{corrected_df.to_string(index=False)}")
                 if self.output:
@@ -129,8 +128,8 @@ class MatrixSolver(VectorizationAbstractWorker):
         df_copy = context[DataMathDict.DF_COPY.value]
         cut_polygons: Dict[str, Dict[str, Any]] = context[DataMathDict.CUT_POLYGONS.value]
 
-        arr_ptr = context["arr_ptr"]
-        arr_full = ArrayBuffer(arr_ptr, dims=3)
+        arr_ptr, arr_ptr_clss = context["arr_ptr"]
+        arr_full = arr_ptr_clss(arr_ptr, dims=3)
         matrix_array = arr_full.data
         matrix_dims = arr_full.shape
         r = matrix_dims[1]  # Ligero reshape debido a la naturaleza de los datos

@@ -30,7 +30,6 @@ add_library(image MODULE
 target_include_directories(image PRIVATE
     "${CMAKE_SOURCE_DIR}/components/buffer_container/include"
     "${CMAKE_SOURCE_DIR}/components/workers/include"
-    "${CMAKE_SOURCE_DIR}/components/file_handler/include"
     "${CMAKE_SOURCE_DIR}/components/c_utils/include"
     "${OPENCV_INCLUDE_DIR}"
 )
@@ -38,7 +37,6 @@ target_include_directories(image PRIVATE
 target_link_libraries(image PRIVATE
     Python3::Module
     container
-    file_handler
     c_utils
     opencv_core
     opencv_imgproc

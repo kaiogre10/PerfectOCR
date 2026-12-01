@@ -7,6 +7,6 @@ cnp.import_array()
 
 cdef size_t get_arr_dtype_size(const char* dtype) noexcept nogil
 
-cdef object array_view(void* data_view, int rows_view, int cols_view, int channels_view, const char* dtype, bool tridimentional_view) noexcept
+cdef object array_view(void* data_view, int rows_view, int cols_view, int channels_view, const char* dtype, int dims_req) noexcept
 
 cdef bool validate_arr_vals(int rows, int cols, int channels) noexcept

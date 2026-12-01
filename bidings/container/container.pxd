@@ -1,12 +1,12 @@
 # container.pxd
 from libc.stddef cimport size_t
-from libc.stdint cimport uintptr_t
+from libc.stdint cimport uintptr_t, int32_t, uint8_t
 from libcpp cimport bool
 from ..compiled_utils.compiled_utils cimport get_arr_dtype_size, array_view, validate_arr_vals
 
 cdef extern from "buffer_container.hpp" nogil:
     cppclass Buffer:
-        Buffer(int rows, int cols, int channels, size_t dtype) noexcept
+        # Aquí solo declaras los métodos de la clase, sin constructores
         void* data()
         const void* read_only_data() const
         int rows()
@@ -14,12 +14,22 @@ cdef extern from "buffer_container.hpp" nogil:
         int channels()
         size_t size()
         size_t* get_sizet_buffer()
+        int32_t* get_int32_buffer()
+        uint8_t* get_uint8_buffer()
 
         Buffer* recover_struct(size_t index)
         void* take_struct_data(size_t index)
 
         Buffer* buffer_addr(size_t i)
         size_t buffer_addr_sized(size_t i)
+        pass
+
+    Buffer* new_buffer_tensor "new Buffer" (int rows, int cols, int channels, size_t dtype) except +
+    Buffer* new_buffer_aos "new Buffer" (int total_objects) except +
+
+    # 2. (Opcional) Constructores en el STACK (devuelven Buffer por valor)
+    Buffer raii_buffer_tensor "Buffer" (int rows, int cols, int channels, size_t dtype) except +
+    Buffer raii_buffer_aos "Buffer" (int total_objects) except +
 
     void destroy_buffer(Buffer* buffer) noexcept
     size_t buffer_container_size() noexcept
@@ -43,8 +53,12 @@ cdef inline void free_buffer_class(Buffer* buff) noexcept:
         destroy_buffer(buff)
 
 cdef inline Buffer* _create_memmory_buffer(int rows, int cols, int channels, size_t bad_dtype) noexcept nogil:
-    cdef Buffer* b = new Buffer(rows, cols, channels, bad_dtype)
-    return b
+    cdef Buffer* b_ptr = new_buffer_tensor(rows, cols, channels, bad_dtype)
+    return b_ptr
+
+cdef inline Buffer* _create_empty_struct(int total_objects) noexcept nogil:    
+    cdef Buffer* emp = new_buffer_aos(total_objects)
+    return emp
 
 cdef inline int get_rows(Buffer* buff_ptr) noexcept nogil:
     return buff_ptr.rows()
@@ -64,7 +78,17 @@ cdef inline void* get_data(Buffer* buff_ptr) noexcept nogil:
 cdef inline size_t* get_data_sizet(Buffer* buff_ptr) noexcept nogil:
     return buff_ptr.get_sizet_buffer()
 
-cdef inline Buffer* create_new_buffer(int rows, int cols, int channels, const char* dtype_raw) noexcept:
+cdef inline const int32_t* get_data_int32(Buffer* buff_ptr) noexcept nogil:
+    cdef const int32_t* buffer = buff_ptr.get_int32_buffer()
+    return buffer
+
+cdef inline uint8_t* get_data_uint8(Buffer* buff_ptr) noexcept nogil:
+    return buff_ptr.get_uint8_buffer()
+
+cdef inline bool get_3d_view(int dims) noexcept nogil:
+    return dims == 3
+
+cdef inline Buffer* create_new_buffer(int rows, int cols, int channels, const char* dtype_raw) except +:
     if not validate_arr_vals(rows, cols, channels):
         return NULL
 
@@ -73,6 +97,14 @@ cdef inline Buffer* create_new_buffer(int rows, int cols, int channels, const ch
         return NULL
 
     cdef Buffer* buff = _create_memmory_buffer(rows, cols, channels, bad_dtype)
+    if check_null_ptr(buff):
+        return NULL
+
+    return buff
+
+cdef inline Buffer* get_empty_struct() except +:
+    cdef int total_objects = 1  # garantia de un unico objeto
+    cdef Buffer* buff = _create_empty_struct(total_objects)
     if check_null_ptr(buff):
         return NULL
 
@@ -90,15 +122,13 @@ cdef inline object get_array_view(uintptr_t arr_ptr, const char* dtype, int dims
     if not validate_arr_vals(rows, cols, channels):
         return 0
 
-    cdef bool tridimentional_view = True
-
-    if dims == 0 or dims == 2:
-        tridimentional_view = False
+    if dims < 1:
+        return 0
 
     cdef void* data = get_data(new_array)
-    return array_view(data, rows, cols, channels, dtype, tridimentional_view)
+    return array_view(data, rows, cols, channels, dtype, dims)
 
-cdef inline Buffer* recover_class(size_t index, Buffer* cropped_polygons) noexcept:
+cdef inline Buffer* recover_class(size_t index, Buffer* cropped_polygons) noexcept nogil:
     if check_null_ptr(cropped_polygons):
         return NULL
 

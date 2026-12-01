@@ -1,7 +1,6 @@
 #include "image_loader.hpp"
 #include <opencv2/core.hpp>
 #include "c_utils.hpp"
-#include "file_handler.hpp"
 #include "buffer_container.hpp"
 
 static constexpr uint8_t dtype = sizeof(uint8_t);
@@ -12,7 +11,7 @@ Buffer* load_image(const char* filepath) {
     }
     // 1. Carga multiformato sin alterar canales originales (IMREAD_UNCHANGED)
     cv::Mat image_temp;
-    files_handler::load_img(filepath, image_temp);
+    image_utils::load_img(filepath, image_temp);
     if (image_temp.empty()) {
         return nullptr;
     }

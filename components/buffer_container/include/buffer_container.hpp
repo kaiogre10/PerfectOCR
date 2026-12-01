@@ -39,6 +39,7 @@ private:
                 throw std::runtime_error("Error creando Buffer");
             }
         }
+        // Si total_objects == 1: Devuekve un unico struct vacio, evitando plagios
         explicit Buffer(int total_objects)
             : ptr(create_array_of_structs(total_objects)), is_aos_(true) {
             if (!ptr) {

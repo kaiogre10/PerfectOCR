@@ -18,7 +18,7 @@ size_t get_container_size() {
 }
 
 BufferContainer* create_array_of_structs(int total_objects) {
-    if (total_objects < 2) {
+    if (total_objects < 1) {
         return nullptr;
     }
     return calloc((size_t)total_objects, container_size);

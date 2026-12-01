@@ -39,8 +39,8 @@ class AngleCorrector(ImagePrepAbstractWorker):
                 if manager.update_image(new_ptr):
                     if self.output:
                         file_name = manager.workflow.image_name if manager.workflow else ""
-                        ptr, deskew_img = manager.get_img_copy()
-                        save_croped_image(image_name=file_name, image=deskew_img)
+                        ptr, deskew_class = manager.get_img_copy()
+                        save_croped_image(image_name=file_name, image=deskew_class.data)
                         manager.free_buffer(ptr)
                         
                     return True
@@ -61,16 +61,18 @@ class AngleCorrector(ImagePrepAbstractWorker):
         """Aplica deskew a la imagen si es necesario retornando el puntero de la imagen corregida)"""
         corrected = False
         try:
-            full_img = manager.get_full_img()
-            if full_img is None:
-                logger.error(f"No Hay full_img en el Formatter")
-                return None, corrected
+            full_img_class = manager.get_full_img()
 
             img_ptr = manager.get_img_ptr()
             if not img_ptr:
                 logger.error(f"PUNTERO INEXISTENTE: {img_ptr}")
                 return None, corrected
 
+            full_img = full_img_class.data
+            if full_img.size < 1:
+                logger.error(f"No Hay full_img en el Formatter")
+                return None, corrected
+                
             rows = full_img.shape[0]
             cols = full_img.shape[1]
                         

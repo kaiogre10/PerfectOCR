@@ -1,15 +1,14 @@
 # safe_temp/config_env.py
 import os
 import sys
+from services import log_service
+from utils import paths, file_handler
+from safe_temp import env_assets
+import time
 
 def _run():
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    import time
-    from services import log_service
-    from safe_temp import env_assets
-    from utils import paths, file_handler
     logger = log_service.log_temp_process(project_root)
-
     try:
         time0 = time.perf_counter()
         # if os.path.exists(os.path.join(project_root, "build", "compile_commands.json")):
